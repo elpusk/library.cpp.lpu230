@@ -154,8 +154,34 @@ namespace _mp {
         */
         clibhid_dev& set_tx_by_api_check_interval(long long n_interval_mmsec);
 
+        /**
+		* @brief check if the device is a standard lpu23x device.
+		* @return true - standard lpu23x device, false - not a standard lpu23x device.
+        */
+        bool is_standard_lpu23x() const 
+        {
+            return m_b_standard_lpu23x;
+		}
 
+        /**
+		* @brief check if the device is an iButton-only lpu23x device.
+		* @return true - iButton-only lpu23x device, false - not an iButton-only lpu23x device.
+        */
+        bool is_ibutton_only_lpu23x() const 
+        {
+            return m_b_ibutton_only_lpu23x;
+		}
+
+        /**
+		* @brief check if the device is a lpu23x device.
+		* @return true - lpu23x type check success, false - lpu23x type check failed. or not a lpu23x device.
+        */
+        bool is_success_get_lpu23x_type_info() const
+        {
+            return m_b_lpu23x_type_before_open;
+		}
     protected:
+        bool _check_lpu237_type_before_open(const clibhid_dev_info& info);
 
         /**
         * @brief called by _worker()
@@ -243,6 +269,12 @@ namespace _mp {
         void _worker();
 
     protected:
+        // open device 전에 lpu23x type 여부를 확인하기 위해, m_b_standard_lpu23x 와 m_b_ibutton_only_lpu23x 설정 성공
+        bool m_b_lpu23x_type_before_open;
+
+		bool m_b_standard_lpu23x;// true - standard lpu23x device, false - non-standard lpu23x device or not lpu23x device.
+		bool m_b_ibutton_only_lpu23x;// true - ibutton only lpu237 device, false - not ibutton only lpu237 device or not lpu23x device.
+
 		// rx queue check interval in msec.( this queue will be pushed by _worker_rx() )
         std::atomic_llong m_atll_rx_q_check_interval_mmsec;
 

@@ -16,6 +16,15 @@
 #endif
 
 namespace _mp {
+    
+    bool clibhid_dev::_check_lpu237_type_before_open(const clibhid_dev_info& info)
+    {
+		// device 가 lpu23x 면, 
+        // open ,enter_config, is_standard_lpu23x, is_ibutton_only_lpu23x , leave_config, close 를 수행하여,
+        // m_b_standard_lpu23x 와 m_b_ibutton_only_lpu23x 를 설정한다.
+        // 코드를 여기에
+    }
+
     clibhid_dev::clibhid_dev(const clibhid_dev_info& info, chid_bridge* p_hid_api_bridge)
         :clibhid_dev(info, p_hid_api_bridge, true, false)
     {
@@ -36,7 +45,10 @@ namespace _mp {
         m_p_hid_api_bridge(p_hid_api_bridge),
         m_n_debug_line(0),
         m_b_lpu23x_specific_protocol(b_lpu23x_specific_protocol),
-        m_b_remove_all_zero_rx(b_remove_all_zero_rx)
+        m_b_remove_all_zero_rx(b_remove_all_zero_rx),
+        m_b_standard_lpu23x(false),
+		m_b_ibutton_only_lpu23x(false),
+        m_b_lpu23x_type_before_open(false)
     {
         if (!m_p_hid_api_bridge) {
             return;
@@ -52,6 +64,10 @@ namespace _mp {
         do {
             if (!b_composite) {
                 //primitive type
+                // 동기식으로 lpu23x device 의 정보를 읽어
+				//  m_b_standard_lpu23x 와 m_b_ibutton_only_lpu23x 을 설정한다.
+                m_b_lpu23x_type_before_open = _check_lpu237_type_before_open(info);
+
                 n_dev = m_p_hid_api_bridge->api_open_path(info.get_path_by_string().c_str());
                 if (n_dev < 0) {
                     continue; //open error
