@@ -75,6 +75,9 @@ namespace _mp{
         
 		type_bm_dev get_type() const;
 
+        const std::wstring get_primitive_path_by_wstring() const;
+        const std::string get_primitive_path_by_string() const;
+
         const std::wstring get_path_by_wstring() const;
         const std::string get_path_by_string() const;
 

@@ -17,12 +17,171 @@
 
 namespace _mp {
     
-    bool clibhid_dev::_check_lpu237_type_before_open(const clibhid_dev_info& info)
+    std::pair<bool, int> clibhid_dev::_run_lpu237_cmd(const clibhid_dev_info& info, int n_dev, unsigned char c_cmd)
+    {
+        bool b_result(false);
+		int n_result(0); // result code. n_result(<=0) : error, n_result(>0) : success
+
+        do {
+            if(n_dev < 0) {
+                continue;
+			}
+            if (!m_p_hid_api_bridge) {
+                continue;
+            }
+
+            int n_report_out = info.get_size_out_report();// not including report ID
+            if (n_report_out <= 0) {
+                continue;
+            }
+            int n_report_in = info.get_size_in_report();// not including report ID
+            if (n_report_in <= 0) {
+                continue;
+            }
+
+            // TX
+            _mp::type_v_buffer v_report_out(n_report_out, 0);
+            _mp::type_next_io next(_mp::next_io_none);
+            v_report_out[0] = c_cmd;
+
+            n_result = m_p_hid_api_bridge->api_write(n_dev, &v_report_out[0], v_report_out.size(), next);
+            if (n_result < 0) {
+                continue;
+            }
+            if (n_result != v_report_out.size()) {
+				n_result = -1; // error. write
+                continue;
+            }
+
+            // RX
+            _mp::type_v_buffer v_report_in(n_report_in, 0);
+            bool b_all_zero(0);
+			int n_retry_counter(5);
+
+            do {
+                if (n_retry_counter <= 0) {
+					break;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+
+                //m_p_hid_api_bridge->api_read 에러가 아닌 경우,항상 in-report 크기로 rx 를 반환하는데 이런 경우는 뭔가 엄청 잘못
+                n_result = m_p_hid_api_bridge->api_read(n_dev, &v_report_in[0], v_report_in.size(), v_report_in.size());
+                if (n_result == 0) {
+                    --n_retry_counter;
+                    continue; // retry
+                }
+                if (n_result < 0) {
+					continue; // error
+                }
+                if (n_result != v_report_in.size()) {
+                    continue; // error
+                }
+                b_all_zero = std::all_of(v_report_in.begin(), v_report_in.end(), [](unsigned char c) {
+                    return c == 0;
+                });
+
+                if (b_all_zero) {
+                    --n_retry_counter;
+					n_result = 0; // retry
+                }
+            } while (n_result == 0);
+
+            if (n_result < 0) {
+                n_result = -2; // error. read
+				continue;
+            }
+            if (n_result == 0) {
+                n_result = -3; // error. read
+                continue;
+            }
+            if( n_result != v_report_in.size() ) {
+                n_result = -4; // error. read
+                continue;
+			}
+            if(v_report_in[0] != 'R') {
+                n_result = -5; // error. read
+                continue;
+			}
+
+            b_result = true;
+            n_result = (int)v_report_in[1]; //resut code
+
+        } while (false);
+
+        return std::make_pair(b_result, n_result);
+    }
+
+    void clibhid_dev::_check_lpu237_type_before_open(const clibhid_dev_info& info)
     {
 		// device 가 lpu23x 면, 
         // open ,enter_config, is_standard_lpu23x, is_ibutton_only_lpu23x , leave_config, close 를 수행하여,
-        // m_b_standard_lpu23x 와 m_b_ibutton_only_lpu23x 를 설정한다.
-        // 코드를 여기에
+        // m_b_lpu23x_type_before_open, m_b_standard_lpu23x 와 m_b_ibutton_only_lpu23x 를 설정한다.
+
+        int n_dev(-1);
+		bool b_need_leave_config(false);
+        bool b_result(false);
+        int n_result_code(0);
+
+        do {
+            m_b_lpu23x_type_before_open = false;
+
+            if (!m_p_hid_api_bridge) {
+                continue;
+            }
+            //
+            n_dev = m_p_hid_api_bridge->api_open_path(info.get_path_by_string().c_str());
+            if (n_dev < 0) {
+                continue; //open error
+            }
+
+			std::tie(b_result, n_result_code) = _run_lpu237_cmd(info, n_dev, 'X'); //enter config
+            if (!b_result) {
+                continue;
+            }
+            if (n_result_code != 0xFF) {//C_Resp_Good
+                continue; //error
+            }
+
+            b_need_leave_config = true;
+
+            //
+            std::tie(b_result, n_result_code) = _run_lpu237_cmd(info, n_dev, 'D');//C_Cmd_HWisStandard
+            if (!b_result) {
+                continue; //error return
+            }
+            if (n_result_code == 0xFF) {//C_Resp_Good
+                m_b_standard_lpu23x = true;
+            }
+            else if (n_result_code == 0x80) {//C_Resp_GoodNegative
+                m_b_standard_lpu23x = false;
+            }
+            else {
+                continue; //error
+            }
+            //
+            std::tie(b_result, n_result_code) = _run_lpu237_cmd(info, n_dev, 'W');//C_Cmd_HWisOnlyiButton
+            if (!b_result) {
+                continue; //error return
+            }
+            if (n_result_code == 0xFF) {//C_Resp_Good
+                m_b_ibutton_only_lpu23x = true;
+            }
+            else if (n_result_code == 0x80) {//C_Resp_GoodNegative
+                m_b_ibutton_only_lpu23x = false;
+            }
+            else {
+                continue; //error
+            }
+
+            m_b_lpu23x_type_before_open = true;
+        } while (false);
+
+        if(n_dev >= 0 && m_p_hid_api_bridge != nullptr) {
+            if (b_need_leave_config) {
+                _run_lpu237_cmd(info, n_dev, 'Y'); //leave config
+            }
+            m_p_hid_api_bridge->api_close(n_dev);
+		}
     }
 
     clibhid_dev::clibhid_dev(const clibhid_dev_info& info, chid_bridge* p_hid_api_bridge)
@@ -66,7 +225,7 @@ namespace _mp {
                 //primitive type
                 // 동기식으로 lpu23x device 의 정보를 읽어
 				//  m_b_standard_lpu23x 와 m_b_ibutton_only_lpu23x 을 설정한다.
-                m_b_lpu23x_type_before_open = _check_lpu237_type_before_open(info);
+                _check_lpu237_type_before_open(info);
 
                 n_dev = m_p_hid_api_bridge->api_open_path(info.get_path_by_string().c_str());
                 if (n_dev < 0) {

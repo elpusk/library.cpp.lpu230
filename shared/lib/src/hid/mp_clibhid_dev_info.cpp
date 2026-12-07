@@ -352,7 +352,16 @@ namespace _mp{
         } while (false);
         return t;
     }
-        
+    
+    const std::wstring clibhid_dev_info::get_primitive_path_by_wstring() const
+    {
+        return cstring::get_unicode_from_mcsc(get_primitive_path_by_string());
+    }
+    const std::string clibhid_dev_info::get_primitive_path_by_string() const
+    {
+        return std::string(m_vs_path.begin(), m_vs_path.end());
+    }
+
     const std::wstring clibhid_dev_info::get_path_by_wstring() const
     {
         return cstring::get_unicode_from_mcsc(get_path_by_string());

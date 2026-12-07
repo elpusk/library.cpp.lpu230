@@ -127,31 +127,133 @@ namespace _mp{
         if (m_ptr_hid_api_bridge->is_ini()) {
             m_b_ini = true;
 
-            m_set_cur_dev_info = _get_device_set();
+            // 서버 실행 하고 처음 연결된 장비를 요기서 검토한다.
+            clibhid_dev_info::type_set set_cur_dev_info = _get_device_set();
+            // set_cur_dev_info 에는 primitive & compositive 모두 들어옴.
 
-            for (const clibhid_dev_info& item : m_set_cur_dev_info) {
-                auto ptr_dev = std::make_shared<clibhid_dev>(item, m_ptr_hid_api_bridge.get());// create & open clibhid_dev.
-                if (!ptr_dev) {
-                    continue;
-                }
-                if (!ptr_dev->is_open()) {
-                    continue;
-                }
-                auto ptr_info = std::make_shared<clibhid_dev_info>(item);
-                m_map_pair_ptrs.emplace(item.get_path_by_string(), std::make_pair(ptr_dev, ptr_info));
+            clibhid_dev::type_ptr ptr_dev(nullptr);
+            clibhid_dev_info::type_ptr ptr_info(nullptr);
 
-                if (!ptr_info->get_path_by_string().empty()) {
-                    continue; // not primitive path.
+            // map_list_ptr_info : key 는 primtive device path 
+            // value : list of key device's compositive(virtual) device clibhid::pair_ptrs
+            // the first of value list : MUST BE primtive clibhid::pair_ptrs.
+            std::map< std::string, std::list<clibhid::pair_ptrs> > map_list_ptr_info;
+
+            clibhid_dev_info::type_set::iterator it_set = set_cur_dev_info.begin();
+            for (; it_set != set_cur_dev_info.end(); ++it_set) {
+                ptr_info = std::make_shared<clibhid_dev_info>(*it_set);
+                if (!ptr_info) {
+                    continue;
                 }
 
-                if (ptr_info->get_vendor_id() != _mp::_elpusk::const_usb_vid) {
+                auto pair_r = map_list_ptr_info.emplace(
+                    ptr_info->get_primitive_path_by_string()
+                    , std::list<clibhid::pair_ptrs>()
+                );
+                if (ptr_info->get_extra_path_by_string().empty()) {
+                    //primitive device 는 front 삽입
+                    pair_r.first->second.push_front(std::make_pair(clibhid_dev::type_ptr(), ptr_info));
+                }
+                else {//compositive device 는 rear 에 삽입
+                    pair_r.first->second.push_back(std::make_pair(clibhid_dev::type_ptr(), ptr_info));
+                }
+            }//end for set
+
+            // 여기서 map_list_ptr_info 의 구조는
+            // key 에 string type device path
+            // value. primitive type clibhid::pair_ptrs 을 선두로
+            // 이 primitive path 를 공유하는 compositive type clibhid::pair_ptrs 의 list
+            std::map< std::string, std::list<clibhid::pair_ptrs> >::iterator it_map = map_list_ptr_info.begin();
+            for (; it_map != std::end(map_list_ptr_info); ++it_map) {
+                if (it_map->second.empty()) {
+                    it_map = map_list_ptr_info.erase(it_map);
+                    continue;// 여길 올 확률 없을 듯
+                }
+                if (!it_map->second.front().second) {
+                    it_map = map_list_ptr_info.erase(it_map);
+                    continue;// 여길 올 확률 없을 듯
+                }
+                if (!it_map->second.front().second->get_extra_path_by_string().empty()) {
+                    // value list 의 처음 요소가 primitive dvice type 아님.
+                    it_map = map_list_ptr_info.erase(it_map);
+                    continue;// 여길 올 확률 없을 듯
+                }
+                
+                std::list<clibhid::pair_ptrs>::iterator it_list = it_map->second.begin();
+                it_list->first = std::make_shared<clibhid_dev>(*(it_list->second), m_ptr_hid_api_bridge.get());// create & open clibhid_dev.
+                if (!it_list->first) {
+                    it_map = map_list_ptr_info.erase(it_map);
+                    continue;// 여길 올 확률 없을 듯
+                }
+                if (!it_list->first->is_open()) {
+                    it_map = map_list_ptr_info.erase(it_map);
                     continue;
                 }
-                if (ptr_info->get_product_id() != _mp::_elpusk::_lpu237::const_usb_pid
-                    && ptr_info->get_product_id() != _mp::_elpusk::_lpu238::const_usb_pid) {
-                    continue;
+
+                bool b_lpu23x_standard_type(false), b_lpu23x_ibutton_only_type(false);
+                bool b_get_lpu23x_type_info(false);
+
+                if (it_list->second->get_vendor_id() == _mp::_elpusk::const_usb_vid) {
+                    if (it_list->second->get_product_id() == _mp::_elpusk::_lpu237::const_usb_pid
+                        || it_list->second->get_product_id() == _mp::_elpusk::_lpu238::const_usb_pid) {
+
+                        b_get_lpu23x_type_info = it_list->first->is_success_get_lpu23x_type_info();
+                        if (b_get_lpu23x_type_info) {
+                            b_lpu23x_standard_type = it_list->first->is_standard_lpu23x();
+                            b_lpu23x_ibutton_only_type = it_list->first->is_ibutton_only_lpu23x();
+                        }
+                    }
                 }
-            }//end for
+
+                m_set_cur_dev_info.insert(*it_list->second);
+                m_map_pair_ptrs.emplace(it_map->first, *it_list);// primitive 추가.
+
+                ++it_list;
+                for (; it_list != std::end(it_map->second); ++it_list) {
+                    if (!b_get_lpu23x_type_info) {
+                        //lpu23x 아님
+                        m_set_cur_dev_info.insert(*it_list->second);
+                        m_map_pair_ptrs.emplace(it_map->first, *it_list);// lpu23x 가 아닌 compositive 추가.
+                        continue;
+                    }
+
+                    // lpu23x 추가 가능 조건 확인
+                    if (b_lpu23x_standard_type) {
+                        if (b_lpu23x_ibutton_only_type) {
+                            //iButton only.  F type 회로도와 FW 에서 확인 함
+                            if (it_list->second->get_type() & _mp::type_bm_dev_lpu200_ibutton) {
+                                m_set_cur_dev_info.insert(*it_list->second);
+                                m_map_pair_ptrs.emplace(it_map->first, *it_list);// compositive 추가.
+                            }
+                        }
+                        else {//D, E type. MSR + iButton
+                            if (it_list->second->get_type() & _mp::type_bm_dev_lpu200_msr) {
+                                m_set_cur_dev_info.insert(*it_list->second);
+                                m_map_pair_ptrs.emplace(it_map->first, *it_list);// compositive 추가.
+                            }
+                            if (it_list->second->get_type() & _mp::type_bm_dev_lpu200_ibutton) {
+                                m_set_cur_dev_info.insert(*it_list->second);
+                                m_map_pair_ptrs.emplace(it_map->first, *it_list);// compositive 추가.
+                            }
+                        }
+                    }
+                    else {
+                        if (b_lpu23x_ibutton_only_type) {
+                            // 회로도와 FW 에서 이 경우는 없음.(묵시적으로 내가 정함)
+                        }
+                        else {
+                            //MSR only
+                            if (it_list->second->get_type() & _mp::type_bm_dev_lpu200_msr) {
+                                m_set_cur_dev_info.insert(*it_list->second);
+                                m_map_pair_ptrs.emplace(it_map->first, *it_list);// compositive 추가.
+                            }
+                        }
+                    }
+                }//end for list
+
+            }//end for map
+
+            // 위 코드는 m_map_pair_ptrs 과 m_set_cur_dev_info 설정이 목적.
 
             //
             m_b_run_th_pluginout = true;
