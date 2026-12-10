@@ -3,6 +3,8 @@
 #include <mp_elpusk.h>
 #include <mp_coperation.h>
 
+#include <string>
+
 #ifdef _WIN32
 #ifdef _DEBUG
 #include <atltrace.h>
@@ -41,33 +43,42 @@ namespace _mp{
     {
         std::lock_guard<std::mutex> lock(m_mutex);
 
-        for (auto item : m_map_pair_ptrs) {
-            if (item.second.first) {
-                item.second.first->set_tx_by_api_check_interval(ll_mmsec);
-            }
-        }//
+        for (auto item_map : m_map_cur_list) {
+            for (auto item : item_map.second) {
+                if (!item.first) {
+                    continue;
+                }
+                item.first->set_tx_by_api_check_interval(ll_mmsec);
+            }//end for
+        }//end for
     }
 
     void clibhid::set_dev_rx_by_api_in_rx_worker_check_interval(long long ll_mmsec)
     {
         std::lock_guard<std::mutex> lock(m_mutex);
 
-        for (auto item : m_map_pair_ptrs) {
-            if (item.second.first) {
-                item.second.first->set_rx_by_api_in_rx_worker_check_interval(ll_mmsec);
-            }
-        }//
+        for (auto item_map : m_map_cur_list) {
+            for (auto item : item_map.second) {
+                if (!item.first) {
+                    continue;
+                }
+                item.first->set_rx_by_api_in_rx_worker_check_interval(ll_mmsec);
+            }//end for
+        }//end for
     }
 
     void clibhid::set_dev_rx_q_check_interval(long long ll_mmsec)
     {
         std::lock_guard<std::mutex> lock(m_mutex);
 			
-        for( auto item : m_map_pair_ptrs) {
-            if (item.second.first) {
-                item.second.first->set_rx_q_check_interval(ll_mmsec);
-            }
-		}//
+        for (auto item_map : m_map_cur_list) {
+            for (auto item : item_map.second) {
+                if (!item.first) {
+                    continue;
+                }
+                item.first->set_rx_q_check_interval(ll_mmsec);
+            }//end for
+        }//end for
     }
 
 
@@ -81,21 +92,62 @@ namespace _mp{
     clibhid_dev_info::type_set clibhid::get_cur_device_set()
     {
         std::lock_guard<std::mutex> lock(m_mutex);
-        return m_set_cur_dev_info;
+        return _get_cur_device_set();
     }
 
     clibhid_dev_info::type_set clibhid::get_removed_device_set()
     {
         std::lock_guard<std::mutex> lock(m_mutex);
-        return m_set_removed_dev_info;
+        return _get_removed_device_set();
     }
 
     clibhid_dev_info::type_set clibhid::get_inserted_device_set()
     {
         std::lock_guard<std::mutex> lock(m_mutex);
-        return m_set_inserted_dev_info;
+        return _get_inserted_device_set();
     }
 
+    clibhid_dev_info::type_set clibhid::_get_cur_device_set()
+    {
+        clibhid_dev_info::type_set s;
+
+        for (auto item_map : m_map_cur_list) {
+            for (auto list_item : item_map.second) {
+                if (list_item.second) {
+                    s.insert(*list_item.second);
+                }
+            }
+        }//end for
+        return s;
+    }
+
+    clibhid_dev_info::type_set clibhid::_get_removed_device_set()
+    {
+        clibhid_dev_info::type_set s;
+
+        for (auto item_map : m_map_removed_list) {
+            for (auto list_item : item_map.second) {
+                if (list_item.second) {
+                    s.insert(*list_item.second);
+                }
+            }
+        }//end for
+        return s;
+    }
+
+    clibhid_dev_info::type_set clibhid::_get_inserted_device_set()
+    {
+        clibhid_dev_info::type_set s;
+
+        for (auto item_map : m_map_inserted_list) {
+            for (auto list_item : item_map.second) {
+                if (list_item.second) {
+                    s.insert(*list_item.second);
+                }
+            }
+        }//end for
+        return s;
+    }
 
     clibhid_dev::type_wptr clibhid::get_device(const clibhid_dev_info & dev_info)
     {
@@ -116,6 +168,10 @@ namespace _mp{
     void clibhid::_ini(const chid_bridge::type_ptr& ptr_bridge /*= chid_bridge::type_ptr()*/)
     {
         //
+        m_map_inserted_list.clear();
+        m_map_removed_list.clear();
+        m_map_cur_list.clear();
+
         // for supporting, virtual device. code is create child of _hid_api_bridge class.
         if (!ptr_bridge) {
             m_ptr_hid_api_bridge = std::make_shared<chid_bridge>();//create single instance of virtual hidapi library
@@ -127,135 +183,23 @@ namespace _mp{
         if (m_ptr_hid_api_bridge->is_ini()) {
             m_b_ini = true;
 
+            ////////////////////////////////////////////////////////////////
             // 서버 실행 하고 처음 연결된 장비를 요기서 검토한다.
-            clibhid_dev_info::type_set set_cur_dev_info = _get_device_set();
-            // set_cur_dev_info 에는 primitive & compositive 모두 들어옴.
-
-            clibhid_dev::type_ptr ptr_dev(nullptr);
-            clibhid_dev_info::type_ptr ptr_info(nullptr);
-
-            // map_list_ptr_info : key 는 primtive device path 
-            // value : list of key device's compositive(virtual) device clibhid::pair_ptrs
-            // the first of value list : MUST BE primtive clibhid::pair_ptrs.
-            std::map< std::string, std::list<clibhid::pair_ptrs> > map_list_ptr_info;
-
-            clibhid_dev_info::type_set::iterator it_set = set_cur_dev_info.begin();
-            for (; it_set != set_cur_dev_info.end(); ++it_set) {
-                ptr_info = std::make_shared<clibhid_dev_info>(*it_set);
-                if (!ptr_info) {
-                    continue;
-                }
-
-                auto pair_r = map_list_ptr_info.emplace(
-                    ptr_info->get_primitive_path_by_string()
-                    , std::list<clibhid::pair_ptrs>()
-                );
-                if (ptr_info->get_extra_path_by_string().empty()) {
-                    //primitive device 는 front 삽입
-                    pair_r.first->second.push_front(std::make_pair(clibhid_dev::type_ptr(), ptr_info));
-                }
-                else {//compositive device 는 rear 에 삽입
-                    pair_r.first->second.push_back(std::make_pair(clibhid_dev::type_ptr(), ptr_info));
-                }
-            }//end for set
+            clibhid_dev_info::type_set set_dev = _get_device_set();
+            // set_dev 에는 primitive & compositive 모두 들어옴.
 
             // 여기서 map_list_ptr_info 의 구조는
             // key 에 string type device path
             // value. primitive type clibhid::pair_ptrs 을 선두로
             // 이 primitive path 를 공유하는 compositive type clibhid::pair_ptrs 의 list
-            std::map< std::string, std::list<clibhid::pair_ptrs> >::iterator it_map = map_list_ptr_info.begin();
-            for (; it_map != std::end(map_list_ptr_info); ++it_map) {
-                if (it_map->second.empty()) {
-                    it_map = map_list_ptr_info.erase(it_map);
-                    continue;// 여길 올 확률 없을 듯
-                }
-                if (!it_map->second.front().second) {
-                    it_map = map_list_ptr_info.erase(it_map);
-                    continue;// 여길 올 확률 없을 듯
-                }
-                if (!it_map->second.front().second->get_extra_path_by_string().empty()) {
-                    // value list 의 처음 요소가 primitive dvice type 아님.
-                    it_map = map_list_ptr_info.erase(it_map);
-                    continue;// 여길 올 확률 없을 듯
-                }
-                
-                std::list<clibhid::pair_ptrs>::iterator it_list = it_map->second.begin();
-                it_list->first = std::make_shared<clibhid_dev>(*(it_list->second), m_ptr_hid_api_bridge.get());// create & open clibhid_dev.
-                if (!it_list->first) {
-                    it_map = map_list_ptr_info.erase(it_map);
-                    continue;// 여길 올 확률 없을 듯
-                }
-                if (!it_list->first->is_open()) {
-                    it_map = map_list_ptr_info.erase(it_map);
-                    continue;
-                }
+            // value 의 second 인 ptr device 는 nullptr 로 설정된다.
+            clibhid::_type_map_list_pair_ptrs map_list_ptr_info = clibhid::_change(set_dev);
 
-                bool b_lpu23x_standard_type(false), b_lpu23x_ibutton_only_type(false);
-                bool b_get_lpu23x_type_info(false);
-
-                if (it_list->second->get_vendor_id() == _mp::_elpusk::const_usb_vid) {
-                    if (it_list->second->get_product_id() == _mp::_elpusk::_lpu237::const_usb_pid
-                        || it_list->second->get_product_id() == _mp::_elpusk::_lpu238::const_usb_pid) {
-
-                        b_get_lpu23x_type_info = it_list->first->is_success_get_lpu23x_type_info();
-                        if (b_get_lpu23x_type_info) {
-                            b_lpu23x_standard_type = it_list->first->is_standard_lpu23x();
-                            b_lpu23x_ibutton_only_type = it_list->first->is_ibutton_only_lpu23x();
-                        }
-                    }
-                }
-
-                m_set_cur_dev_info.insert(*it_list->second);
-                m_map_pair_ptrs.emplace(it_map->first, *it_list);// primitive 추가.
-
-                ++it_list;
-                for (; it_list != std::end(it_map->second); ++it_list) {
-                    if (!b_get_lpu23x_type_info) {
-                        //lpu23x 아님
-                        m_set_cur_dev_info.insert(*it_list->second);
-                        m_map_pair_ptrs.emplace(it_map->first, *it_list);// lpu23x 가 아닌 compositive 추가.
-                        continue;
-                    }
-
-                    // lpu23x 추가 가능 조건 확인
-                    if (b_lpu23x_standard_type) {
-                        if (b_lpu23x_ibutton_only_type) {
-                            //iButton only.  F type 회로도와 FW 에서 확인 함
-                            if (it_list->second->get_type() & _mp::type_bm_dev_lpu200_ibutton) {
-                                m_set_cur_dev_info.insert(*it_list->second);
-                                m_map_pair_ptrs.emplace(it_map->first, *it_list);// compositive 추가.
-                            }
-                        }
-                        else {//D, E type. MSR + iButton
-                            if (it_list->second->get_type() & _mp::type_bm_dev_lpu200_msr) {
-                                m_set_cur_dev_info.insert(*it_list->second);
-                                m_map_pair_ptrs.emplace(it_map->first, *it_list);// compositive 추가.
-                            }
-                            if (it_list->second->get_type() & _mp::type_bm_dev_lpu200_ibutton) {
-                                m_set_cur_dev_info.insert(*it_list->second);
-                                m_map_pair_ptrs.emplace(it_map->first, *it_list);// compositive 추가.
-                            }
-                        }
-                    }
-                    else {
-                        if (b_lpu23x_ibutton_only_type) {
-                            // 회로도와 FW 에서 이 경우는 없음.(묵시적으로 내가 정함)
-                        }
-                        else {
-                            //MSR only
-                            if (it_list->second->get_type() & _mp::type_bm_dev_lpu200_msr) {
-                                m_set_cur_dev_info.insert(*it_list->second);
-                                m_map_pair_ptrs.emplace(it_map->first, *it_list);// compositive 추가.
-                            }
-                        }
-                    }
-                }//end for list
-
-            }//end for map
-
-            // 위 코드는 m_map_pair_ptrs 과 m_set_cur_dev_info 설정이 목적.
-
+            // map_list_ptr_info 안 clibhid_dev 를 create & open
+            _make_up_for_map_list_pair_ptrs(map_list_ptr_info, m_ptr_hid_api_bridge.get());
             //
+            m_map_cur_list = map_list_ptr_info;
+
             m_b_run_th_pluginout = true;
             m_ptr_th_pluginout = std::shared_ptr<std::thread>(new std::thread(clibhid::_worker_pluginout, std::ref(*this)));
 #if !defined(_WIN32) && defined(_SET_THREAD_NAME_)
@@ -357,11 +301,14 @@ namespace _mp{
         }
 
         //
-        for (auto item : m_map_pair_ptrs) {
-            item.second.first.reset();
-            item.second.second.reset();
-        }//
-        m_map_pair_ptrs.clear();
+        for (auto item_map : m_map_cur_list) {
+            for (auto item : item_map.second) {
+                item.first.reset();
+                item.second.reset();
+            }//end for
+        }//end for
+
+        m_map_cur_list.clear();
 
         m_ptr_hid_api_bridge.reset();//remove bridge
     }
@@ -369,12 +316,18 @@ namespace _mp{
     clibhid_dev::type_wptr clibhid::_get_device(const std::string& s_path)
     {
         clibhid_dev::type_wptr wptr;
-        do {
-            auto it = m_map_pair_ptrs.find(s_path);
-            if (it != m_map_pair_ptrs.end()) {
-                wptr = it->second.first;
-            }
-        } while (false);
+        for (auto item_map : m_map_cur_list) {
+            for (auto item : item_map.second) {
+                if (!item.second) {
+                    continue;
+                }
+                if (item.second->get_path_by_string().compare(s_path) == 0) {
+                    wptr = item.first;
+                    return wptr;
+                }
+            }//end for
+        }//end for
+
         return wptr;
     }
 
@@ -387,6 +340,288 @@ namespace _mp{
     {
         std::string s_path(cstring::get_mcsc_from_unicode(sw_path));
         return _get_device(s_path);
+    }
+
+    clibhid::_type_map_list_pair_ptrs clibhid::_change(const clibhid_dev_info::type_set& set_info)
+    {
+        _type_map_list_pair_ptrs map_list;
+
+        clibhid_dev_info::type_ptr ptr_info(nullptr);
+
+        clibhid_dev_info::type_set::const_iterator it_set = set_info.cbegin();
+        for (; it_set != set_info.cend(); ++it_set) {
+            ptr_info = std::make_shared<clibhid_dev_info>(*it_set);
+            if (!ptr_info) {
+                continue;
+            }
+            auto pair_r = map_list.emplace(
+                ptr_info->get_primitive_path_by_string()
+                , std::list<clibhid::pair_ptrs>()
+            );
+            if (ptr_info->get_extra_path_by_string().empty()) {
+                //primitive device 는 front 삽입
+                pair_r.first->second.push_front(std::make_pair(clibhid_dev::type_ptr(), ptr_info));
+            }
+            else {//compositive device 는 rear 에 삽입
+                pair_r.first->second.push_back(std::make_pair(clibhid_dev::type_ptr(), ptr_info));
+            }
+        }//end for set_info
+
+        // primitive 가 없는 요소 삭제.
+        clibhid::_type_map_list_pair_ptrs::iterator it_map = map_list.begin();
+        for (; it_map != std::end(map_list); ++it_map) {
+            if (!it_map->second.front().second->get_extra_path_by_string().empty()) {
+                // value list 의 처음 요소가 primitive dvice type 아님.
+                it_map = map_list.erase(it_map);
+                if (it_map == std::end(map_list)) {
+                    break; //exit for
+                }
+                continue;
+            }
+        }
+        return map_list;
+    }
+
+    clibhid_dev_info::type_set clibhid::_change(const clibhid::_type_map_list_pair_ptrs& map_list)
+    {
+        clibhid_dev_info::type_set set_info;
+
+        clibhid::_type_map_list_pair_ptrs::const_iterator it = map_list.cbegin();
+
+        for (; it != map_list.cend(); ++it) {
+            for (auto item : it->second) {
+                if (!item.second) {
+                    continue;
+                }
+                //
+                set_info.insert(*item.second);
+            }//end for list
+        }//end for map
+
+        return set_info;
+    }
+
+    clibhid::type_map_pair_ptrs clibhid::_change_map_type(const clibhid::_type_map_list_pair_ptrs& map_list)
+    {
+        clibhid::type_map_pair_ptrs map_pair;
+
+        for (auto item_map : map_list) {
+            for (auto item_list : item_map.second) {
+                if (item_list.second) {
+                    map_pair.emplace(
+                        item_list.second->get_path_by_string()
+                        , item_list
+                    );
+                }
+            }
+        }
+        return map_pair;
+    }
+
+    bool clibhid::_equal_keys(const clibhid::_type_map_list_pair_ptrs& map_a, const clibhid::_type_map_list_pair_ptrs& map_b)
+    {
+        bool b_equal(false);
+
+        do {
+            if (map_a.size() != map_b.size()) {
+                continue;
+            }
+            //
+            b_equal = true;
+
+            for (auto a : map_a) {
+                if (map_b.find(a.first) == std::cend(map_b)) {
+                    //not found.......
+                    // different map
+                    b_equal = false;
+                    break; //exit for
+                }
+            }// end for map a
+        } while (false);
+        return b_equal;
+    }
+
+    clibhid::_type_map_list_pair_ptrs clibhid::_subtract(
+        const clibhid::_type_map_list_pair_ptrs& map_a
+        , const clibhid::_type_map_list_pair_ptrs& map_b
+    )
+    {
+        clibhid::_type_map_list_pair_ptrs map_list(map_a);
+
+        for (auto b : map_b) {
+            if (map_list.erase(b.first) > 0) {
+                continue; // map_a 삭제된 key 에 대한 value 처리는 불요. 
+            }
+        }//end for map_b
+
+        return map_list;
+    }
+
+    std::pair<size_t, size_t> clibhid::_make_up_for_map_list_pair_ptrs(clibhid::_type_map_list_pair_ptrs& map_list, chid_bridge* p_hid_api_bridge)
+    {
+        size_t n_added_clibhid_dev(0); // 새로 생성되는데 성공한 장비의 수
+        size_t n_removed_clibhid_dev(0); // 오류 또는 논리상 삭제된  장비의 수
+
+        do {
+            if (p_hid_api_bridge == nullptr) {
+                continue;
+            }
+            if (map_list.empty()) {
+                continue;
+            }
+
+            clibhid::_type_map_list_pair_ptrs::iterator it_map = map_list.begin();
+            for (; it_map != std::end(map_list); ++it_map) {
+
+                // list 의 처음 요소
+                clibhid::_type_list_pair_ptrs::iterator it_list = it_map->second.begin();
+                if (!it_list->first) {
+                    it_list->first = std::make_shared<clibhid_dev>(*(it_list->second), p_hid_api_bridge);// create & open clibhid_dev.
+                    if (!it_list->first->is_open()) {
+                        n_removed_clibhid_dev += it_map->second.size();
+                        it_map = map_list.erase(it_map);//erase from map
+                        if (it_map == std::end(map_list)) {
+                            break;//exit for map
+                        }
+                        continue;//다음 key 처리. open 을 실패하여, 해당 key, value 삭제
+                    }
+                    else {
+                        ++n_added_clibhid_dev;
+                    }
+                }
+                else {
+                    //primitive가 이미 생성되어 있음.
+                }
+
+                // primitive 가 lpu23x 일 경우 device 가 지원하는 기능을 알아낸다.
+                bool b_lpu23x_standard_type(false), b_lpu23x_ibutton_only_type(false);
+                bool b_lpu23x_type_info(false);
+
+                if (it_list->second->get_vendor_id() == _mp::_elpusk::const_usb_vid) {
+                    if (it_list->second->get_product_id() == _mp::_elpusk::_lpu237::const_usb_pid
+                        || it_list->second->get_product_id() == _mp::_elpusk::_lpu238::const_usb_pid) {
+
+                        b_lpu23x_type_info = it_list->first->is_success_get_lpu23x_type_info();
+                        if (b_lpu23x_type_info) {
+                            b_lpu23x_standard_type = it_list->first->is_standard_lpu23x();
+                            b_lpu23x_ibutton_only_type = it_list->first->is_ibutton_only_lpu23x();
+                        }
+                    }
+                }
+
+                // list 의 2번째 요소 부터
+                ++it_list;
+                for (; it_list != std::end(it_map->second); ) {
+                    if (!it_list->first) {
+                        it_list->first = std::make_shared<clibhid_dev>(*(it_list->second), p_hid_api_bridge);// create & open clibhid_dev.
+                        if (!it_list->first->is_open()) {
+                            n_removed_clibhid_dev += it_map->second.size();
+                            it_map = map_list.erase(it_map);//erase from map
+                            break;//exit for it_list : 다음 key 처리. open 을 실패하여, 해당 key, value 삭제
+                        }
+                        else {
+                            ++n_added_clibhid_dev;
+                        }
+                    }
+
+                    if (!b_lpu23x_type_info) {
+                        //lpu23x 아님
+                        ++it_list;
+                        continue;
+                    }
+
+                    // lpu23x 추가 가능 조건 확인
+                    ///////////////////////////////
+                    if (it_list->second->get_type() == _mp::type_bm_dev_lpu200_ibutton) {
+                        // 가상 장비가 ibutton 장비인 경우
+                        if (b_lpu23x_standard_type) {
+                            // primitive 장비가 standard type 이면, ibutton 장비를 지원하므로
+                        }
+                        else {
+                            // b_lpu23x_ibutton_only_type 의 상태와 관계없이 primitive 는 ibutton 지원하지 않음
+                            ++n_removed_clibhid_dev;
+                            it_list = it_map->second.erase(it_list);//erase from list
+                            continue;
+                        }
+                    }
+                    else if (it_list->second->get_type() == _mp::type_bm_dev_lpu200_msr) {
+                        // 가상 장비가 msr 장비인 경우
+                        if (b_lpu23x_standard_type) {
+                            if (b_lpu23x_ibutton_only_type) {
+                                // primitive 장비가 standard type 이면, ibutton only 가 아니면 MSR 장비를 미지원하므로
+                                ++n_removed_clibhid_dev;
+                                it_list = it_map->second.erase(it_list);//erase from list
+                                continue;
+                            }
+                            else {
+                                // primitive 장비가 standard type 이면, ibutton only 가 아니면 MSR 장비를 지원하므로
+                            }
+                        }
+                        else {
+                            if (b_lpu23x_ibutton_only_type) {
+                                // 지원하는 경우 없으므로 
+                                ++n_removed_clibhid_dev;
+                                it_list = it_map->second.erase(it_list);//erase from list
+                                continue;
+                            }
+                            else {
+                                // primitive 장비가 MSR 지원하는 경우
+                            }
+                        }
+                    }
+                    else if (it_list->second->get_type() == _mp::type_bm_dev_lpu200_scr0) {
+                        if (b_lpu23x_standard_type) {
+                            if (b_lpu23x_ibutton_only_type) {
+                                ++n_removed_clibhid_dev;
+                                it_list = it_map->second.erase(it_list);//erase from list
+                                continue;
+                            }
+                            else {
+                                // SCR 를 지원하는 특별한 경우. 
+                            }
+                        }
+                        else {
+                            ++n_removed_clibhid_dev;
+                            it_list = it_map->second.erase(it_list);//erase from list
+                            continue;
+                        }
+                    }
+                    else {
+                        // primitive device 에서 지원하지 않는 경우이므로 list 에서 삭제
+                        ++n_removed_clibhid_dev;
+                        it_list = it_map->second.erase(it_list);//erase from list
+                        continue;
+                    }
+
+                    ++it_list;
+                }//end for list
+
+                if (it_map == std::end(map_list)) {
+                    break;//exit for map
+                }
+            }//end for map
+
+        } while (false);
+
+        return std::make_pair(n_added_clibhid_dev, n_removed_clibhid_dev);
+    }
+
+    size_t clibhid::_remove_clibhid_dev_from_map(clibhid::_type_map_list_pair_ptrs& map_list)
+    {
+        size_t n_deleted(0);
+
+        for (auto item_map : map_list) {
+            for (auto item : item_map.second) {
+                if (!item.second) {
+                    continue;
+                }
+
+                item.first.reset(); // device info ptr 은 건들지 않고, clibhid_dev::type_ptr 만 삭제.
+                ++n_deleted;
+            }//end for
+        }//end for
+
+        return n_deleted;
     }
 
     /**
@@ -403,10 +638,13 @@ namespace _mp{
                 std::lock_guard<std::mutex> lock(lib.m_mutex);
                 if (lib._update_dev_set()) {
                     //device list is changed
-                    lib._update_device_map();
-
                     if (lib.m_cb) {//call callback.. for dev_ctl
-                        lib.m_cb(lib.m_set_inserted_dev_info, lib.m_set_removed_dev_info, lib.m_set_cur_dev_info, lib.m_p_user);
+                        lib.m_cb(
+                            lib._get_inserted_device_set()
+                            , lib._get_removed_device_set()
+                            , lib._get_cur_device_set()
+                            , lib.m_p_user
+                        );
                     }
                 }
                     
@@ -436,55 +674,154 @@ namespace _mp{
     }
 
     /**
-	* @description - update m_set_removed_dev_info, m_set_inserted_dev_info and m_set_cur_dev_info.
+	* @description - update m_map_removed_list, m_map_inserted_list and m_map_cur_list.
     * ONLY for _worker_pluginout.
 	* @return - true - changed, false - not changed.
     */
     bool clibhid::_update_dev_set()
     {
+        // 수동 모드를 위해 이 곳에서느 ptr clibhid_dev 객체를 생성하면 안됌.
         bool b_changed(false);
         clibhid_dev_info::type_set set_dev;
 
         do {
             set_dev = _get_device_set();
+            // set_dev 에는 primitive & compositive 모두 들어옴.
+            // lpu23x 의 경우, 현재 연결된 장비의 기능을 무시하고, 가능한 모든 가상 장비의 device info 까지 들어와서
+            // 문제임.
 
-            //set_dev = m_set_cur_dev_info;//for debugging
-            //m_ptr_usb_lib->update_device_list();//for debugging
-            //
-            if (set_dev.size() == m_set_cur_dev_info.size()) {
-                if (set_dev.empty()) {
+            clibhid::_type_map_list_pair_ptrs map_cur_list = clibhid::_change(set_dev);
+            // map_cur_list 의 list 요소의 first ptr clibhid_dev 는 nullptr 로 초기화 되어 있음.
+            if (map_cur_list.size() == m_map_cur_list.size()) {// primitive device 개수 크기만 비교
+                if (map_cur_list.empty()) {
                     //no connected device
-                    m_set_removed_dev_info.clear();	m_set_inserted_dev_info.clear();
+                    m_map_removed_list.clear();
+                    m_map_inserted_list.clear();
                     continue;
                 }
-                if (set_dev==m_set_cur_dev_info) {
+                // map 의 key 는 primitive device path 이므로 이것들만 전부 같으면,
+                // m_map_cur_list 는 변경 사항 없음.
+                if (clibhid::_equal_keys(map_cur_list, m_map_cur_list)) {
                     //no changned
-                    m_set_removed_dev_info.clear();	m_set_inserted_dev_info.clear();
+                    m_map_removed_list.clear();
+                    m_map_inserted_list.clear();
                     continue;
                 }
             }
 
-            m_set_removed_dev_info = coperation::subtract<clibhid_dev_info>(m_set_cur_dev_info, set_dev);
-            m_set_inserted_dev_info = coperation::subtract<clibhid_dev_info>(set_dev, m_set_cur_dev_info);
-            m_set_cur_dev_info = set_dev;
+            // m_map_cur_list - map_cur_list
+            clibhid_dev_info::type_set set_removed, set_inserted;
 
-            for (auto item : m_set_removed_dev_info) {
-                clog::get_instance().trace(L"T[I] - %ls - removed : (%ls) %ls.\n", __WFUNCTION__, item.get_port_id_string().c_str(), item.get_path_by_wstring().c_str());
-                clog::get_instance().log_fmt(L"[I] - %ls - removed : (%ls) %ls.\n", __WFUNCTION__, item.get_port_id_string().c_str(), item.get_path_by_wstring().c_str());
-            }
+            // m_map_removed_list 에는 ptr device 가 아직 유지된다.
+            m_map_removed_list = clibhid::_subtract(m_map_cur_list, map_cur_list);
             
-            for (auto item : m_set_inserted_dev_info) {
-                clog::get_instance().trace(L"T[I] - %ls - inserted : %ls.\n", __WFUNCTION__, item.get_path_by_wstring().c_str());
-                clog::get_instance().log_fmt(L"[I] - %ls - inserted : %ls.\n", __WFUNCTION__, item.get_path_by_wstring().c_str());
-            }
+            // m_map_inserted_list 에 ptr device instance 를 생성해서 넣어야함.
+            // manual 에서는 직접 make up for 하고
+            // auto 에서는 아래에서 으로 make up for 한다.
+            m_map_inserted_list = clibhid::_subtract(map_cur_list,m_map_cur_list);
+
+            // m_map_cur_list 는 manual 에서는 직접 make up for 하고
+            // auto 에서는 아래에서 으로 make up for 한다.
+            m_map_cur_list = map_cur_list;
             
-            if (m_set_cur_dev_info.empty()) {
-                clog::get_instance().trace(L"T[I] - current : none.\n");
+            if (m_b_manual) {
             }
             else {
-                for (auto item : m_set_cur_dev_info) {
-                    clog::get_instance().trace(L"T[I] - %ls - current : %ls.\n", __WFUNCTION__, item.get_path_by_wstring().c_str());
+                // 자동 모드의 경우,
+                // make up for 후, removed , inserted device & current device 를 표시 한다.
+
+                // removed.  device info ptr 은 건들지 않고, clibhid_dev::type_ptr 만 삭제.
+                clibhid::_remove_clibhid_dev_from_map(m_map_removed_list);
+
+
+                // insert
+                //_make_up_for_map_list_pair_ptrs(m_map_inserted_list, m_ptr_hid_api_bridge.get()); // create & open clibhid_dev.
+          
+                //아래 코드는 기본 적으로 clibhid_dev::type_ptr item 만 건들이므로 insert device info set 에는 영향이 없다.
+                // lpu23x 의 경우, 연결된 장비기 가상 장비기능을 지원하지 않으면, m_map_cur_list 에서 삭제된다.
+                _make_up_for_map_list_pair_ptrs(m_map_cur_list, m_ptr_hid_api_bridge.get()); // create & open clibhid_dev.
+
+                // m_map_inserted_list 에서도 연결된 장비기 가상 장비기능을 지원하지 않으면 삭제되어야 하므로
+                clibhid::_type_map_list_pair_ptrs::iterator it_map_insert = m_map_inserted_list.begin();
+                clibhid::_type_map_list_pair_ptrs::iterator it_map_cur;
+                for (; it_map_insert != std::end(m_map_inserted_list); ) {
+                    it_map_cur = m_map_cur_list.find(it_map_insert->first);
+                    if (it_map_cur == std::end(m_map_cur_list)) {
+                        // inserted map 에 있는 것이 cur 에 없는 경우.
+                        it_map_insert = m_map_inserted_list.erase(it_map_insert);
+                        continue; // 다음 insert map item
+                    }
+
+                    std::string s_extra_path_insert;
+                    bool b_erased_key(false);
+                    clibhid::_type_list_pair_ptrs::iterator it_list_insert = it_map_insert->second.begin();
+                    for(; it_list_insert != std::end(it_map_insert->second); ) {
+                        if (!it_list_insert->second) {
+                            // device info 가 없으면
+                            it_map_insert = m_map_inserted_list.erase(it_map_insert);
+                            b_erased_key = true;
+                            break; //exit for list
+                        }
+
+                        // 현재 insert list 의 pair 중 clibhid_info ptr 있는 경우.
+                        s_extra_path_insert = it_list_insert->second->get_extra_path_by_string();
+
+                        //
+                        if (std::find_if(
+                            it_map_cur->second.begin()
+                            , it_map_cur->second.end()
+                            , [&](const clibhid::pair_ptrs& p_cur) ->bool {
+                                if (p_cur.second) {
+                                    std::string s_extra_path_cur = p_cur.second->get_extra_path_by_string();
+                                    if (s_extra_path_insert.compare(s_extra_path_cur) == 0) {
+                                        return true;
+                                    }
+                                    else {
+                                        return false;
+                                    }
+                                }
+                            }
+                        ) == std::end(it_map_cur->second)) {
+                            // inserted 의 clibhid_info ptr 이 cur 에 없으면
+                            it_list_insert = it_map_insert->second.erase(it_list_insert);
+                            continue; //다음 insert list 요소.
+                        }
+
+                        ++it_list_insert;
+                    }//end for list
+
+                    if (b_erased_key) {
+                        continue;
+                    }
+                    ++it_map_insert;
+                }//end for map
+
+                ////////////////////
+                // dispay info
+                set_removed = clibhid::_change(m_map_removed_list);
+                for (auto item : set_removed) {
+                    clog::get_instance().trace(L"T[I] - %ls - removed : (%ls) %ls.\n", __WFUNCTION__, item.get_port_id_string().c_str(), item.get_path_by_wstring().c_str());
+                    clog::get_instance().log_fmt(L"[I] - %ls - removed : (%ls) %ls.\n", __WFUNCTION__, item.get_port_id_string().c_str(), item.get_path_by_wstring().c_str());
                 }
+
+                set_inserted = clibhid::_change(m_map_inserted_list);
+                for (auto item : set_inserted) {
+                    clog::get_instance().trace(L"T[I] - %ls - inserted : %ls.\n", __WFUNCTION__, item.get_path_by_wstring().c_str());
+                    clog::get_instance().log_fmt(L"[I] - %ls - inserted : %ls.\n", __WFUNCTION__, item.get_path_by_wstring().c_str());
+                }
+
+                auto set_cur = _get_cur_device_set();
+                if (set_cur.empty()) {
+                    clog::get_instance().trace(L"T[I] - current : none.\n");
+                }
+                else {
+                    if (set_cur.size() != set_inserted.size()) {
+                        for (auto item : set_cur) {//for logging
+                            clog::get_instance().trace(L"T[I] - %ls - current : %ls.\n", __WFUNCTION__, item.get_path_by_wstring().c_str());
+                        }
+                    }
+                }
+
             }
 
             //
@@ -542,41 +879,41 @@ namespace _mp{
         // checks the device critial error 
         clibhid_dev_info::type_set st_must_be_removed;
         bool b_remove(false);
-        for (auto item : m_map_pair_ptrs) {
-            b_remove = false;
 
-            if (!item.second.first) {
-                continue;
-            }
-            if (item.second.first->is_detect_replugin()) {
-                b_remove = true;
-            }
-            else {
-                if (!item.second.second) {
+        for (auto item_map : m_map_cur_list) {
+            for (auto item : item_map.second) {
+                if (!item.first) {
                     continue;
                 }
-                n_v = (int)item.second.second->get_vendor_id();
-                n_p = (int)item.second.second->get_product_id();
-                s_pis = item.second.second->get_port_id_string();
-
-                auto it_c_remove = m_set_usb_id_considerated_to_remove.find(std::make_tuple(n_v, n_p, s_pis));
-                if (it_c_remove != std::end(m_set_usb_id_considerated_to_remove)) {
-                    // 제거된 것으로 간주하는 것은 remove 된 것으로 하자.
+                if (item.first->is_detect_replugin()) {
                     b_remove = true;
                 }
-            }
+                else {
+                    if (!item.second) {
+                        continue;
+                    }
+                    n_v = (int)item.second->get_vendor_id();
+                    n_p = (int)item.second->get_product_id();
+                    s_pis = item.second->get_port_id_string();
 
-            //m_set_usb_id_considerated_to_remove is protected by m_mutex.
-
-            if (b_remove) {
-                //critical error .. remove device forcelly
-                // IO 중 removed 로 추정되는 에러가 발생한 장비
-                if (item.second.second) {
-                    st_must_be_removed.insert(*item.second.second);//제가될 장비 set에 추가.
+                    auto it_c_remove = m_set_usb_id_considerated_to_remove.find(std::make_tuple(n_v, n_p, s_pis));
+                    if (it_c_remove != std::end(m_set_usb_id_considerated_to_remove)) {
+                        // 제거된 것으로 간주하는 것은 remove 된 것으로 하자.
+                        b_remove = true;
+                    }
                 }
-            }
-        }//end for
 
+                //m_set_usb_id_considerated_to_remove is protected by m_mutex.
+
+                if (b_remove) {
+                    //critical error .. remove device forcelly
+                    // IO 중 removed 로 추정되는 에러가 발생한 장비
+                    if (item.second) {
+                        st_must_be_removed.insert(*item.second);//제가될 장비 set에 추가.
+                    }
+                }
+            }//end for
+        }//end for
 
         // 현재 연결로 확인된 장비 set(st) 에 대한 제거될 장비 set(st_must_be_removed) 의 차집합을 구함.
         clibhid_dev_info::type_set st_after_removed = coperation::subtract<clibhid_dev_info>(st, st_must_be_removed);
@@ -595,48 +932,5 @@ namespace _mp{
         }
 
         return st_after_removed;
-    }
-
-    /**
-    * for _worker_pluginout
-    * create & remove  device instance of map.
-    */
-    void clibhid::_update_device_map()
-    {
-        do {
-            if (!m_ptr_hid_api_bridge) {
-                continue;
-            }
-
-            //remove
-            for (auto item : m_set_removed_dev_info) {
-                m_map_pair_ptrs.erase(item.get_path_by_string());
-            }
-
-            //insert
-            for (const clibhid_dev_info & item : m_set_inserted_dev_info) {
-                auto ptr_dev = std::make_shared<clibhid_dev>(item, m_ptr_hid_api_bridge.get()); // create & open clibhid_dev.
-                if (!ptr_dev) {
-                    continue;
-                }
-                if (!ptr_dev->is_open()) {
-                    continue;
-                }
-                auto ptr_info = std::make_shared< clibhid_dev_info>(item);
-                m_map_pair_ptrs.emplace(item.get_path_by_string(), std::make_pair(ptr_dev, ptr_info));
-
-                if (!ptr_info->get_path_by_string().empty()) {
-                    continue; // not primitive path.
-                }
-                if (ptr_info->get_vendor_id() != _mp::_elpusk::const_usb_vid) {
-                    continue;
-                }
-                if (ptr_info->get_product_id() != _mp::_elpusk::_lpu237::const_usb_pid
-                    && ptr_info->get_product_id() != _mp::_elpusk::_lpu238::const_usb_pid) {
-                    continue;
-                }
-
-            }//end for
-        } while (false);
     }
 }

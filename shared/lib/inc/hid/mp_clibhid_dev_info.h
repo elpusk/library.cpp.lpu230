@@ -43,6 +43,12 @@ namespace _mp{
         static clibhid_dev_info::type_set::iterator find(clibhid_dev_info::type_set& in, const std::string& sw_path);
         static clibhid_dev_info::type_set::iterator find(clibhid_dev_info::type_set& in, int n_vid, int n_pid);
 
+        /**
+        * @brief is equal a and b ?, if a & b is empty, will return true
+        * @return true a == b
+        */
+        static bool equal(const type_set& a, const type_set& b);
+
     public: //constructor & destructor      
         clibhid_dev_info();
         

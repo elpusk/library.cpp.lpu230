@@ -34,6 +34,8 @@ namespace _mp {
             if (n_report_out <= 0) {
                 continue;
             }
+            ++n_report_out; //add report id
+
             int n_report_in = info.get_size_in_report();// not including report ID
             if (n_report_in <= 0) {
                 continue;
@@ -42,7 +44,7 @@ namespace _mp {
             // TX
             _mp::type_v_buffer v_report_out(n_report_out, 0);
             _mp::type_next_io next(_mp::next_io_none);
-            v_report_out[0] = c_cmd;
+            v_report_out[1] = c_cmd;
 
             n_result = m_p_hid_api_bridge->api_write(n_dev, &v_report_out[0], v_report_out.size(), next);
             if (n_result < 0) {
@@ -56,13 +58,13 @@ namespace _mp {
             // RX
             _mp::type_v_buffer v_report_in(n_report_in, 0);
             bool b_all_zero(0);
-			int n_retry_counter(5);
+			int n_retry_counter(120); //240 msec
 
             do {
                 if (n_retry_counter <= 0) {
 					break;
                 }
-                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                std::this_thread::sleep_for(std::chrono::milliseconds(2));
 
                 //m_p_hid_api_bridge->api_read 에러가 아닌 경우,항상 in-report 크기로 rx 를 반환하는데 이런 경우는 뭔가 엄청 잘못
                 n_result = m_p_hid_api_bridge->api_read(n_dev, &v_report_in[0], v_report_in.size(), v_report_in.size());
@@ -111,7 +113,7 @@ namespace _mp {
         return std::make_pair(b_result, n_result);
     }
 
-    void clibhid_dev::_check_lpu237_type_before_open(const clibhid_dev_info& info)
+    bool clibhid_dev::_check_lpu237_type_before_open(const clibhid_dev_info& info)
     {
 		// device 가 lpu23x 면, 
         // open ,enter_config, is_standard_lpu23x, is_ibutton_only_lpu23x , leave_config, close 를 수행하여,
@@ -139,6 +141,7 @@ namespace _mp {
                 continue;
             }
             if (n_result_code != 0xFF) {//C_Resp_Good
+                b_result = false;
                 continue; //error
             }
 
@@ -156,6 +159,7 @@ namespace _mp {
                 m_b_standard_lpu23x = false;
             }
             else {
+                b_result = false;
                 continue; //error
             }
             //
@@ -170,9 +174,11 @@ namespace _mp {
                 m_b_ibutton_only_lpu23x = false;
             }
             else {
+                b_result = false;
                 continue; //error
             }
 
+            b_result = true;
             m_b_lpu23x_type_before_open = true;
         } while (false);
 
@@ -182,6 +188,13 @@ namespace _mp {
             }
             m_p_hid_api_bridge->api_close(n_dev);
 		}
+
+        if (!b_result) {
+#if defined(_WIN32) && defined(_DEBUG) && (defined(__THIS_FILE_ONLY__) || defined(__THIS_FILE_ONLY_Q__))
+            ATLTRACE(L" FAIL : _check_lpu237_type_before_open() .\n" );
+#endif
+        }
+        return b_result;
     }
 
     clibhid_dev::clibhid_dev(const clibhid_dev_info& info, chid_bridge* p_hid_api_bridge)

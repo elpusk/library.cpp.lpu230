@@ -182,7 +182,7 @@ namespace _mp {
 		}
     protected:
         std::pair<bool, int> _run_lpu237_cmd(const clibhid_dev_info& info,int n_dev, unsigned char c_cmd);
-        void _check_lpu237_type_before_open(const clibhid_dev_info& info);
+        bool _check_lpu237_type_before_open(const clibhid_dev_info& info);
 
         /**
         * @brief called by _worker()

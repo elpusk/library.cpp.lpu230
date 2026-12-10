@@ -213,6 +213,32 @@ namespace _mp{
     }
 
 
+    bool clibhid_dev_info::equal(const type_set& a, const type_set& b)
+    {
+        bool b_equal(false);
+
+        do {
+            if (a.size() != b.size()) {
+                continue;
+            }
+            if (a.empty() && b.empty()) {
+                b_equal = true;
+                continue;
+            }
+
+            b_equal = true;
+            for (auto item : a) {
+                if (b.find(item) == b.cend()) {
+                    //not found
+                    b_equal = false;
+                    break;
+                }
+            }//end for
+        } while (false);
+
+        return b_equal;
+    }
+
     clibhid_dev_info::clibhid_dev_info() :
         m_w_vid(0), m_w_pid(0), m_n_interface(-1),
         m_n_size_in_report(0),
