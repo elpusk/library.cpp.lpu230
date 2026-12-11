@@ -17,27 +17,36 @@
 
 namespace _mp {
     
-    std::pair<bool, int> clibhid_dev::_run_lpu237_cmd(const clibhid_dev_info& info, int n_dev, unsigned char c_cmd)
+    std::tuple<bool, int, std::string> clibhid_dev::_run_lpu23x_cmd(const clibhid_dev_info& info, int n_dev, unsigned char c_cmd)
     {
         bool b_result(false);
-		int n_result(0); // result code. n_result(<=0) : error, n_result(>0) : success
+        std::string s_errro; 
+        int n_result(0);// result code. n_result(<=0) : error, n_result(>0) : success
 
         do {
             if(n_dev < 0) {
+                s_errro = "invalied device index";
+                n_result = -1;
                 continue;
 			}
             if (!m_p_hid_api_bridge) {
+                s_errro = "none hid_api_bridge";
+                n_result = -2;
                 continue;
             }
 
             int n_report_out = info.get_size_out_report();// not including report ID
             if (n_report_out <= 0) {
+                s_errro = "invalied out report size";
+                n_result = -3;
                 continue;
             }
             ++n_report_out; //add report id
 
             int n_report_in = info.get_size_in_report();// not including report ID
             if (n_report_in <= 0) {
+                s_errro = "invalied in report size";
+                n_result = -4;
                 continue;
             }
 
@@ -48,23 +57,28 @@ namespace _mp {
 
             n_result = m_p_hid_api_bridge->api_write(n_dev, &v_report_out[0], v_report_out.size(), next);
             if (n_result < 0) {
+                s_errro = "api_write() is failed : " + std::to_string(n_result);
+                n_result = -5;
                 continue;
             }
             if (n_result != v_report_out.size()) {
-				n_result = -1; // error. write
+                s_errro = "write size = " + std::to_string(v_report_out.size()) + ", but written size = " + std::to_string(n_result);
+				n_result = -6; // error. write
                 continue;
             }
 
             // RX
             _mp::type_v_buffer v_report_in(n_report_in, 0);
             bool b_all_zero(0);
-			int n_retry_counter(120); //240 msec
+			int n_retry_counter(120); //480 msec
 
             do {
                 if (n_retry_counter <= 0) {
+                    s_errro = "rx retry overed(480msec)";
+                    n_result = -7;
 					break;
                 }
-                std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                std::this_thread::sleep_for(std::chrono::milliseconds(4));
 
                 //m_p_hid_api_bridge->api_read 에러가 아닌 경우,항상 in-report 크기로 rx 를 반환하는데 이런 경우는 뭔가 엄청 잘못
                 n_result = m_p_hid_api_bridge->api_read(n_dev, &v_report_in[0], v_report_in.size(), v_report_in.size());
@@ -73,9 +87,13 @@ namespace _mp {
                     continue; // retry
                 }
                 if (n_result < 0) {
+                    s_errro = "api_read() is failed : " + std::to_string(n_result);
+                    n_result = -8;
 					continue; // error
                 }
                 if (n_result != v_report_in.size()) {
+                    s_errro = "read size = " + std::to_string(v_report_in.size()) + ", but read(return) size = " + std::to_string(n_result);
+                    n_result = -9;
                     continue; // error
                 }
                 b_all_zero = std::all_of(v_report_in.begin(), v_report_in.end(), [](unsigned char c) {
@@ -83,25 +101,27 @@ namespace _mp {
                 });
 
                 if (b_all_zero) {
+                    n_result = 0; // retry
                     --n_retry_counter;
-					n_result = 0; // retry
+                    if (n_retry_counter <= 0) {
+                        s_errro = "rx retry overed with zeros(480msec)";
+                        n_result = -10;
+                    }
                 }
             } while (n_result == 0);
 
             if (n_result < 0) {
-                n_result = -2; // error. read
 				continue;
             }
             if (n_result == 0) {
-                n_result = -3; // error. read
                 continue;
             }
             if( n_result != v_report_in.size() ) {
-                n_result = -4; // error. read
                 continue;
 			}
             if(v_report_in[0] != 'R') {
-                n_result = -5; // error. read
+                s_errro = "rx[0] must be R, but rx[0] = " + std::to_string((unsigned long)v_report_in[0]);
+                n_result = -11;
                 continue;
 			}
 
@@ -110,10 +130,10 @@ namespace _mp {
 
         } while (false);
 
-        return std::make_pair(b_result, n_result);
+        return std::make_tuple(b_result, n_result, s_errro);
     }
 
-    bool clibhid_dev::_check_lpu237_type_before_open(const clibhid_dev_info& info)
+    bool clibhid_dev::_check_lpu23x_type_before_open(const clibhid_dev_info& info)
     {
 		// device 가 lpu23x 면, 
         // open ,enter_config, is_standard_lpu23x, is_ibutton_only_lpu23x , leave_config, close 를 수행하여,
@@ -123,6 +143,7 @@ namespace _mp {
 		bool b_need_leave_config(false);
         bool b_result(false);
         int n_result_code(0);
+        std::string s_error;
 
         do {
             m_b_lpu23x_type_before_open = false;
@@ -136,7 +157,7 @@ namespace _mp {
                 continue; //open error
             }
 
-			std::tie(b_result, n_result_code) = _run_lpu237_cmd(info, n_dev, 'X'); //enter config
+			std::tie(b_result, n_result_code, s_error) = _run_lpu23x_cmd(info, n_dev, 'X'); //enter config
             if (!b_result) {
                 continue;
             }
@@ -148,7 +169,7 @@ namespace _mp {
             b_need_leave_config = true;
 
             //
-            std::tie(b_result, n_result_code) = _run_lpu237_cmd(info, n_dev, 'D');//C_Cmd_HWisStandard
+            std::tie(b_result, n_result_code, s_error) = _run_lpu23x_cmd(info, n_dev, 'D');//C_Cmd_HWisStandard
             if (!b_result) {
                 continue; //error return
             }
@@ -163,7 +184,7 @@ namespace _mp {
                 continue; //error
             }
             //
-            std::tie(b_result, n_result_code) = _run_lpu237_cmd(info, n_dev, 'W');//C_Cmd_HWisOnlyiButton
+            std::tie(b_result, n_result_code, s_error) = _run_lpu23x_cmd(info, n_dev, 'W');//C_Cmd_HWisOnlyiButton
             if (!b_result) {
                 continue; //error return
             }
@@ -184,14 +205,20 @@ namespace _mp {
 
         if(n_dev >= 0 && m_p_hid_api_bridge != nullptr) {
             if (b_need_leave_config) {
-                _run_lpu237_cmd(info, n_dev, 'Y'); //leave config
+                _run_lpu23x_cmd(info, n_dev, 'Y'); //leave config
             }
             m_p_hid_api_bridge->api_close(n_dev);
 		}
 
         if (!b_result) {
 #if defined(_WIN32) && defined(_DEBUG) && (defined(__THIS_FILE_ONLY__) || defined(__THIS_FILE_ONLY_Q__))
-            ATLTRACE(L" FAIL : _check_lpu237_type_before_open() .\n" );
+            std::wstring ws_error(s_error.begin(), s_error.end());
+            if (ws_error.empty()) {
+                ATLTRACE(L" FAIL : _check_lpu23x_type_before_open() : none description.\n");
+            }
+            else {
+                ATLTRACE(L" FAIL : _check_lpu23x_type_before_open() : %ls.\n", ws_error.c_str());
+            }
 #endif
         }
         return b_result;
@@ -236,9 +263,15 @@ namespace _mp {
         do {
             if (!b_composite) {
                 //primitive type
-                // 동기식으로 lpu23x device 의 정보를 읽어
-				//  m_b_standard_lpu23x 와 m_b_ibutton_only_lpu23x 을 설정한다.
-                _check_lpu237_type_before_open(info);
+              
+                if (info.get_vendor_id() == _mp::_elpusk::const_usb_vid) {
+                    if (info.get_product_id() == _mp::_elpusk::_lpu237::const_usb_pid
+                        || info.get_product_id() == _mp::_elpusk::_lpu238::const_usb_pid) {
+                        // 동기식으로 lpu23x device 의 정보를 읽어
+                        //  m_b_standard_lpu23x 와 m_b_ibutton_only_lpu23x 을 설정한다.
+                        _check_lpu23x_type_before_open(info);
+                    }
+                }
 
                 n_dev = m_p_hid_api_bridge->api_open_path(info.get_path_by_string().c_str());
                 if (n_dev < 0) {

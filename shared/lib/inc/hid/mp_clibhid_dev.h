@@ -181,8 +181,17 @@ namespace _mp {
             return m_b_lpu23x_type_before_open;
 		}
     protected:
-        std::pair<bool, int> _run_lpu237_cmd(const clibhid_dev_info& info,int n_dev, unsigned char c_cmd);
-        bool _check_lpu237_type_before_open(const clibhid_dev_info& info);
+        /**
+        * @brief run lpu23x command. 
+        * 
+        *   _check_lpu23x_type_before_open() 에서만 사용됨
+        * 
+        * @return 0 - true : success
+        * @return 1 - result code
+        * @return 2 - error description string(when first is false), ASCII code only
+        */
+        std::tuple<bool, int ,std::string> _run_lpu23x_cmd(const clibhid_dev_info& info,int n_dev, unsigned char c_cmd);
+        bool _check_lpu23x_type_before_open(const clibhid_dev_info& info);
 
         /**
         * @brief called by _worker()

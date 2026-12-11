@@ -7,6 +7,7 @@
 shared/data_for_debug/cert/
 shared/data_for_debug/logs_root/
 mcp/target
+shared/data_for_debug/win/ProgramData/elpusk/00000006/vroot/
 
 # User-specific files
 yt_sign_code.exe
