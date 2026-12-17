@@ -2,8 +2,8 @@
 chcp 65001 > nul
 setlocal EnableExtensions EnableDelayedExpansion
 
-:: tested x86 2.17
-:: tested x64 2.17
+:: tested x86 2.18
+:: tested x64 2.18
 
 :: need admin right 
 net session >nul 2>&1
@@ -14,7 +14,7 @@ if %errorLevel% neq 0 (
 )
 
 :: remove coffee manager 2nd
-echo coffee manager 2nd  Remover V1.0
+echo coffee manager 2nd  Remover V1.1
 
 set "ARCH=%PROCESSOR_ARCHITECTURE%"
 echo initial ARCH: %ARCH%
@@ -94,7 +94,7 @@ call :SUB_REMOVE_PRODUCT_FILE_FOLDER "%MENU_DIR%" "coffee_manager"
 :: remove registry keys
 
 ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
-:: v2.6 ~ 2.17
+:: v2.6 ~ 2.18
 call :SUB_REMOVE_PRODUCTCODE_KEY "v2.6.0" "{44A389AD-8364-4147-BF79-C209221CB66C}"
 call :SUB_REMOVE_PRODUCTCODE_KEY "v2.7.0" "{7EEE6616-C8A2-4946-8799-AB48DE22361D}"
 call :SUB_REMOVE_PRODUCTCODE_KEY "v2.8.0" "{37B99C8A-FEE0-4F63-BE7E-E0453C413AEF}"
@@ -107,6 +107,7 @@ call :SUB_REMOVE_PRODUCTCODE_KEY "v2.14.0" "{EB201B8C-2F00-4989-A5C6-6F1D90873F2
 call :SUB_REMOVE_PRODUCTCODE_KEY "v2.15.0" "{65AFBBB8-0C66-429F-A66E-6D0880B44815}"
 call :SUB_REMOVE_PRODUCTCODE_KEY "v2.16.0" "{AD6925A2-0FC8-4445-A68D-83A59772B018}"
 call :SUB_REMOVE_PRODUCTCODE_KEY "v2.17.0" "{67A138E2-30A8-451B-B900-057E0E32514F}"
+call :SUB_REMOVE_PRODUCTCODE_KEY "v2.18.0" "{95305374-6FF3-46A4-9731-B51120FC3A04}"
 
 ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 set "COMPONENT_ROOT_KEY=HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Installer\UserData\S-1-5-18\Components"

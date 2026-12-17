@@ -15,29 +15,29 @@
 + deb package directory : /home/tester/build_deb/
 + FTXUI 6.1.9 lib - path : /home/tester/FTXUI/
 
-## the current version(pkg v2.17)
+## the current version(pkg v2.18)
 
-+ coffee_sevice : 2.5
++ coffee_sevice : 2.6
   + rebuilded with the changed library.
   + Windows only service program for running elpusk-hid-d.exe
 
-+ elpusk-hid-d : v2.15
-  + supports lpu238(europa,elara).
++ elpusk-hid-d : v2.16
+  + Limit get device list based on the virtual devices supported by the connected lpu23x.
 
-+ tg_lpu237_dll : v6.6
++ tg_lpu237_dll : v6.7
   + rebuilded with the changed library.
 
-+ tg_lpu237_ibutton : v6.6
++ tg_lpu237_ibutton : v6.7
   + rebuilded with the changed library.
 
-+ tg_lpu237_fw : v6.6
++ tg_lpu237_fw : v6.7
   + rebuilded with the changed library.
 
-+ dev_lib : v1.6
++ dev_lib : v1.7
   + rebuilded with the changed library.
 
-+ lpu230_update : v2.12
-  + rebuilded with the changed library.
++ lpu230_update : v2.13
+  + • Add a 1-second delay after a firmware update, as immediate I/O attempts occasionally fail.
 
 + tg_rom : v1.6
   + NC.
@@ -51,20 +51,20 @@
 + lpu23x-ibutton-mcp : v1.1
   + NC.
 
-+ OposLpu230 : v1.8.31
-  + NC.
++ OposLpu230 : v1.8.32
+  + Limit get device list based on the virtual devices supported by the connected lpu23x.
   + Windows x86 only
 
-+ OposLpu230Lock : v1.14.31
-  + NC.
++ OposLpu230Lock : v1.14.32
+  + Limit get device list based on the virtual devices supported by the connected lpu23x.
   + Windows x86 only
 
 + lpu230_opos_ : v1.1
   + New component
   + Windows x86 only
 
-+ tg_lpu237_jni : v2.0
-  + NC.
++ tg_lpu237_jni : v2.1
+  + rebuilded with the changed library.
   + For [Javapos Service Object](https://github.com/elpusk/so.jpos.lpu237), JNI.  
 
 ## build on windows11

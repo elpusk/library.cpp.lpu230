@@ -396,13 +396,15 @@ _mp::type_pair_bool_result_bool_complete cshare::io_save_all_variable_sys_parame
 	return std::make_pair(b_result, b_complete);
 }
 
-bool cshare::io_load_basic_sys_parameter(_mp::clibhid_dev::type_ptr& ptr_recoverd_dev)
+std::pair<bool, std::string> cshare::io_load_basic_sys_parameter(_mp::clibhid_dev::type_ptr& ptr_recoverd_dev)
 {
 	bool b_result(false);
 	bool b_complete(false);
+	std::string s_error;
 
 	if (!ptr_recoverd_dev) {
-		return b_result;
+		s_error = "dev ptr null";
+		return std::make_pair(b_result, s_error);
 	}
 	//
 	m_target_protocol_lpu237.clear_transaction();
@@ -423,16 +425,28 @@ bool cshare::io_load_basic_sys_parameter(_mp::clibhid_dev::type_ptr& ptr_recover
 		//
 		if (!cshare::get_instance().io_write_read_sync(ptr_recoverd_dev, v_tx, v_rx)) {
 			b_result = false;
+			_mp::cstring::format(s_error, "TX : v_tx[0],v_tx[1] = 0x%02X,0x%02X", v_tx[0], v_tx[1]);
 			break;
 		}
 
 		//waits the complete of tx.
 		if (!m_target_protocol_lpu237.set_rx_transaction(v_rx)) {
 			b_result = false;
+			_mp::cstring::format(s_error, "SET RX : v_tx[0],v_tx[1] = 0x%02X,0x%02X", v_tx[0], v_tx[1]);
 			break;
 		}
 		if (!m_target_protocol_lpu237.set_from_rx()) {
 			b_result = false;
+			if (v_rx.empty()) {
+				_mp::cstring::format(s_error, "RX : (v_tx[0],v_tx[1]) = (0x%02X,0x%02X)", v_tx[0], v_tx[1]);
+			}
+			else if (v_rx.size() == 1) {
+				_mp::cstring::format(s_error, "RX : (v_tx[0],v_tx[1],v_rx[0]) = (0x%02X,0x%02X,0x%02X)", v_tx[0], v_tx[1], v_rx[0]);
+			}
+			else{
+				_mp::cstring::format(s_error, "RX : (v_tx[0],v_tx[1],v_rx[0],v_rx[1]) = (0x%02X,0x%02X,0x%02X,0x%02X)", v_tx[0], v_tx[1], v_rx[0], v_rx[1]);
+			}
+
 			break;
 		}
 		std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -442,7 +456,7 @@ bool cshare::io_load_basic_sys_parameter(_mp::clibhid_dev::type_ptr& ptr_recover
 		m_target_protocol_lpu237.clear_transaction();
 	}
 
-	return b_result;
+	return std::make_pair(b_result,s_error);
 }
 
 bool cshare::io_set_interface(_mp::clibhid_dev::type_ptr& ptr_recoverd_dev)
@@ -549,12 +563,19 @@ bool cshare::io_set_mmd1100_to_iso_mode(_mp::clibhid_dev::type_ptr& ptr_recoverd
 	return b_result;
 }
 
-_mp::type_pair_bool_result_bool_complete cshare::io_recover_all_variable_sys_parameter(bool b_first, _mp::clibhid_dev::type_ptr& ptr_recoverd_dev)
+_mp::type_pair_bool_result_bool_complete cshare::io_recover_all_variable_sys_parameter(
+	bool b_first
+	, _mp::clibhid_dev::type_ptr& ptr_recoverd_dev
+	, std::string& s_out_error
+)
 {
 	bool b_result(false);
 	bool b_complete(true);
 
+	s_out_error.clear();
+
 	if (!ptr_recoverd_dev) {
+		s_out_error = "dev ptr null";
 		return std::make_pair(b_result, b_complete);
 	}
 	//
@@ -562,6 +583,7 @@ _mp::type_pair_bool_result_bool_complete cshare::io_recover_all_variable_sys_par
 		m_target_protocol_lpu237.clear_transaction();
 		m_target_protocol_lpu237.set_all_parameter_to_changed();
 		if (!m_target_protocol_lpu237.generate_set_parameters()) {
+			s_out_error = "generate_set_parameters";
 			return std::make_pair(b_result, b_complete);
 		}
 	}
@@ -579,16 +601,19 @@ _mp::type_pair_bool_result_bool_complete cshare::io_recover_all_variable_sys_par
 		//
 		if (!cshare::get_instance().io_write_read_sync(ptr_recoverd_dev, v_tx, v_rx)) {
 			b_result = false;
+			_mp::cstring::format(s_out_error, "TX : v_tx[0],v_tx[1] = 0x%02X,0x%02X", v_tx[0], v_tx[1]);
 			break;
 		}
 
 		//waits the complete of tx.
 		if (!m_target_protocol_lpu237.set_rx_transaction(v_rx)) {
 			b_result = false;
+			_mp::cstring::format(s_out_error, "SET RX : v_tx[0],v_tx[1] = 0x%02X,0x%02X", v_tx[0], v_tx[1]);
 			break;
 		}
 		if (!m_target_protocol_lpu237.is_success_rx()) {
 			b_result = false;
+			_mp::cstring::format(s_out_error, "RX : v_tx[0],v_tx[1] = 0x%02X,0x%02X", v_tx[0], v_tx[1]);
 			break;
 		}
 		std::this_thread::sleep_for(std::chrono::milliseconds(10));

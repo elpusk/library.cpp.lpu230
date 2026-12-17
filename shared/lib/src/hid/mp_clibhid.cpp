@@ -780,6 +780,9 @@ namespace _mp{
                                         return false;
                                     }
                                 }
+                                else {
+                                    return false;
+                                }
                             }
                         ) == std::end(it_map_cur->second)) {
                             // inserted 의 clibhid_info ptr 이 cur 에 없으면

@@ -2260,6 +2260,8 @@ bool cupdater::_updates_sub_thread_recover_system_param(int& n_step, const _mp::
 			continue; // bootloader 에서 시작했으므로 system parameter 를 복구 불요.
 		}
 		
+		std::this_thread::sleep_for(std::chrono::milliseconds(1000)); // 장비 연결 후, 안전성을 위해 잠시 기다림
+
 		// create & open clibhid_dev.
 		_mp::clibhid_dev::type_ptr ptr_dev = std::make_shared<_mp::clibhid_dev>(dev_info_after_update, mlibhid.get_bridge().get());
 		if (!ptr_dev->is_open()) {
@@ -2267,24 +2269,28 @@ bool cupdater::_updates_sub_thread_recover_system_param(int& n_step, const _mp::
 			continue;
 		}
 
-		if (!sh.io_load_basic_sys_parameter(ptr_dev) ){
-			s_msg_error = "ERROR - loading the updated lpu23x info.";
+		std::string s_error;
+		std::tie(b_result, s_error) = sh.io_load_basic_sys_parameter(ptr_dev);
+		if (!b_result){
+			s_msg_error = "ERROR - loading the updated lpu23x info.(";
+			s_msg_error += s_error;
+			s_msg_error += ")";
 			continue;
 		}
 		bool b_first(true);
 
 		do {
 			++n_step;
-			std::tie(b_result, b_complete) = sh.io_recover_all_variable_sys_parameter(b_first, ptr_dev);
+			std::tie(b_result, b_complete) = sh.io_recover_all_variable_sys_parameter(b_first, ptr_dev, s_error);
 			b_first = false;
 			if (b_result) {
 				_push_message(n_step,true, _mp::_coffee::CONST_S_UTF8_MSG_FW_UPDATE_RECOVERING_SYSTEM_PARAMETERS);
 				std::this_thread::sleep_for(std::chrono::milliseconds(250));//
 			}
 			else {
-				_push_message(n_step, false, _mp::_coffee::CONST_S_UTF8_MSG_FW_UPDATE_RECOVERING_SYSTEM_PARAMETERS);
+				_push_message(n_step, false, _mp::_coffee::CONST_S_UTF8_MSG_FW_UPDATE_RECOVERING_SYSTEM_PARAMETERS + s_error);
 #ifdef _WIN32
-				ATLTRACE(L"ERROR : io_recover_all_variable_sys_parameter().\n");
+				ATLTRACE(L"ERROR : io_recover_all_variable_sys_parameter() : %ls.\n", s_error.c_str());
 #endif
 			}
 		} while (!b_complete && m_b_is_running);
@@ -2324,6 +2330,8 @@ bool cupdater::_updates_sub_thread_change_interface_after_update(int& n_step, co
 	do {
 		++n_step;
 
+		std::this_thread::sleep_for(std::chrono::milliseconds(1000)); // 장비 연결 후, 안전성을 위해 잠시 기다림
+
 		// create & open clibhid_dev.
 		_mp::clibhid_dev::type_ptr ptr_dev = std::make_shared<_mp::clibhid_dev>(dev_info_after_update, mlibhid.get_bridge().get());
 		if (!ptr_dev->is_open()) {
@@ -2331,7 +2339,7 @@ bool cupdater::_updates_sub_thread_change_interface_after_update(int& n_step, co
 			continue;
 		}
 
-		if (!sh.io_load_basic_sys_parameter(ptr_dev)) {
+		if (!sh.io_load_basic_sys_parameter(ptr_dev).first) {
 			s_msg_error = "ERROR - loading the updated lpu23x info.";
 			continue;
 		}
@@ -2377,6 +2385,8 @@ bool cupdater::_updates_sub_thread_set_iso_mode_after_update(int& n_step, const 
 	do {
 		++n_step;
 
+		std::this_thread::sleep_for(std::chrono::milliseconds(1000)); // 장비 연결 후, 안전성을 위해 잠시 기다림
+
 		// create & open clibhid_dev.
 		_mp::clibhid_dev::type_ptr ptr_dev = std::make_shared<_mp::clibhid_dev>(dev_info_after_update, mlibhid.get_bridge().get());
 		if (!ptr_dev->is_open()) {
@@ -2384,7 +2394,7 @@ bool cupdater::_updates_sub_thread_set_iso_mode_after_update(int& n_step, const 
 			continue;
 		}
 
-		if (!sh.io_load_basic_sys_parameter(ptr_dev)) {
+		if (!sh.io_load_basic_sys_parameter(ptr_dev).first) {
 			s_msg_error = "ERROR - loading the updated lpu23x info.";
 			continue;
 		}

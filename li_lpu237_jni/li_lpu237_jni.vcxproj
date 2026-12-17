@@ -84,49 +84,49 @@
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|ARM'">
     <TargetName>libtg_lpu237_jni</TargetName>
-    <TargetExt>.so.2.0.0</TargetExt>
+    <TargetExt>.so.2.1.0</TargetExt>
     <IncludePath>/usr/local/include;$(SolutionDir)\shared\lib\inc;$(SolutionDir)\shared\common\inc;$(SolutionDir)\shared\3thpart\inc;$(SolutionDir)\shared\3thpart\src\win;~/projects/li_lpu237_jni/job/library.cpp.lpu230/shared/3thpart/src/linux;~/projects/li_lpu237_jni/job/library.cpp.lpu230/shared/projects/lpu237_jni/inc;/opt/jdk-17.0.19+10/include;/opt/jdk-17.0.19+10/include/linux</IncludePath>
     <LibraryPath>/usr/local/lib;/opt/jdk-17.0.19+10/lib;/opt/jdk-17.0.19+10/lib/server</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|ARM'">
     <TargetName>libtg_lpu237_jni</TargetName>
-    <TargetExt>.so.2.0.0</TargetExt>
+    <TargetExt>.so.2.1.0</TargetExt>
     <IncludePath>/usr/local/include;$(SolutionDir)\shared\lib\inc;$(SolutionDir)\shared\common\inc;$(SolutionDir)\shared\3thpart\inc;$(SolutionDir)\shared\3thpart\src\win;~/projects/li_lpu237_jni/job/library.cpp.lpu230/shared/3thpart/src/linux;~/projects/li_lpu237_jni/job/library.cpp.lpu230/shared/projects/lpu237_jni/inc;/opt/jdk-17.0.19+10/include;/opt/jdk-17.0.19+10/include/linux</IncludePath>
     <LibraryPath>/usr/local/lib;/opt/jdk-17.0.19+10/lib;/opt/jdk-17.0.19+10/lib/server</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">
     <TargetName>libtg_lpu237_jni</TargetName>
-    <TargetExt>.so.2.0.0</TargetExt>
+    <TargetExt>.so.2.1.0</TargetExt>
     <IncludePath>/usr/local/include;$(SolutionDir)\shared\lib\inc;$(SolutionDir)\shared\common\inc;$(SolutionDir)\shared\3thpart\inc;$(SolutionDir)\shared\3thpart\src\win;~/projects/li_lpu237_jni/job/library.cpp.lpu230/shared/3thpart/src/linux;~/projects/li_lpu237_jni/job/library.cpp.lpu230/shared/projects/lpu237_jni/inc;/opt/jdk-17.0.19+10/include;/opt/jdk-17.0.19+10/include/linux</IncludePath>
     <LibraryPath>/usr/local/lib;/opt/jdk-17.0.19+10/lib;/opt/jdk-17.0.19+10/lib/server</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'">
     <TargetName>libtg_lpu237_jni</TargetName>
-    <TargetExt>.so.2.0.0</TargetExt>
+    <TargetExt>.so.2.1.0</TargetExt>
     <IncludePath>/usr/local/include;$(SolutionDir)\shared\lib\inc;$(SolutionDir)\shared\common\inc;$(SolutionDir)\shared\3thpart\inc;$(SolutionDir)\shared\3thpart\src\win;~/projects/li_lpu237_jni/job/library.cpp.lpu230/shared/3thpart/src/linux;~/projects/li_lpu237_jni/job/library.cpp.lpu230/shared/projects/lpu237_jni/inc;/opt/jdk-17.0.19+10/include;/opt/jdk-17.0.19+10/include/linux</IncludePath>
     <LibraryPath>/usr/local/lib;/opt/jdk-17.0.19+10/lib;/opt/jdk-17.0.19+10/lib/server</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <TargetName>libtg_lpu237_jni</TargetName>
-    <TargetExt>.so.2.0.0</TargetExt>
+    <TargetExt>.so.2.1.0</TargetExt>
     <IncludePath>/usr/local/include;$(SolutionDir)\shared\lib\inc;$(SolutionDir)\shared\common\inc;$(SolutionDir)\shared\3thpart\inc;$(SolutionDir)\shared\3thpart\src\win;~/projects/li_lpu237_jni/job/library.cpp.lpu230/shared/3thpart/src/linux;~/projects/li_lpu237_jni/job/library.cpp.lpu230/shared/projects/lpu237_jni/inc;/opt/jdk-17.0.19+10/include;/opt/jdk-17.0.19+10/include/linux</IncludePath>
     <LibraryPath>/usr/local/lib;/opt/jdk-17.0.19+10/lib;/opt/jdk-17.0.19+10/lib/server</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <TargetName>libtg_lpu237_jni</TargetName>
-    <TargetExt>.so.2.0.0</TargetExt>
+    <TargetExt>.so.2.1.0</TargetExt>
     <IncludePath>/usr/local/include;$(SolutionDir)\shared\lib\inc;$(SolutionDir)\shared\common\inc;$(SolutionDir)\shared\3thpart\inc;$(SolutionDir)\shared\3thpart\src\win;~/projects/li_lpu237_jni/job/library.cpp.lpu230/shared/3thpart/src/linux;~/projects/li_lpu237_jni/job/library.cpp.lpu230/shared/projects/lpu237_jni/inc;/opt/jdk-17.0.19+10/include;/opt/jdk-17.0.19+10/include/linux</IncludePath>
     <LibraryPath>/usr/local/lib;/opt/jdk-17.0.19+10/lib;/opt/jdk-17.0.19+10/lib/server</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x86'">
     <TargetName>libtg_lpu237_jni</TargetName>
-    <TargetExt>.so.2.0.0</TargetExt>
+    <TargetExt>.so.2.1.0</TargetExt>
     <IncludePath>/usr/local/include;$(SolutionDir)\shared\lib\inc;$(SolutionDir)\shared\common\inc;$(SolutionDir)\shared\3thpart\inc;$(SolutionDir)\shared\3thpart\src\win;~/projects/li_lpu237_jni/job/library.cpp.lpu230/shared/3thpart/src/linux;~/projects/li_lpu237_jni/job/library.cpp.lpu230/shared/projects/lpu237_jni/inc;/opt/jdk-17.0.19+10/include;/opt/jdk-17.0.19+10/include/linux</IncludePath>
     <LibraryPath>/usr/local/lib;/opt/jdk-17.0.19+10/lib;/opt/jdk-17.0.19+10/lib/server</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x86'">
     <TargetName>libtg_lpu237_jni</TargetName>
-    <TargetExt>.so.2.0.0</TargetExt>
+    <TargetExt>.so.2.1.0</TargetExt>
     <IncludePath>/usr/local/include;$(SolutionDir)\shared\lib\inc;$(SolutionDir)\shared\common\inc;$(SolutionDir)\shared\3thpart\inc;$(SolutionDir)\shared\3thpart\src\win;~/projects/li_lpu237_jni/job/library.cpp.lpu230/shared/3thpart/src/linux;~/projects/li_lpu237_jni/job/library.cpp.lpu230/shared/projects/lpu237_jni/inc;/opt/jdk-17.0.19+10/include;/opt/jdk-17.0.19+10/include/linux</IncludePath>
     <LibraryPath>/usr/local/lib;/opt/jdk-17.0.19+10/lib;/opt/jdk-17.0.19+10/lib/server</LibraryPath>
   </PropertyGroup>
