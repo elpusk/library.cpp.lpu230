@@ -4413,6 +4413,14 @@ private:
 	bool _generate_config_get(uint32_t dw_offset, uint32_t dw_size, const std::string& s_debug_parameter)//GetFromDevice
 	{
 #ifdef _WIN32
+#ifdef _DEBUG
+		std::ofstream ofs("get.txt", std::ios::out | std::ios::app);
+		if (ofs) {
+			char buf[256];
+			std::snprintf(buf, sizeof(buf), "::>gen-get(offset,size)=(%u,%u)(0x04%x,0x04%x))\n", dw_offset, dw_size, dw_offset, dw_size);
+			ofs << buf;
+		}
+#endif
 		if (s_debug_parameter.empty()) {
 			ATLTRACE("::<gen-get(offset,size)=(%s,%u(%x),%u(%x))\n", dw_offset, dw_offset, dw_size, dw_size);
 		}
@@ -6234,6 +6242,14 @@ private:
 	bool _generate_config_set(uint32_t dw_offset, uint32_t dw_size, unsigned char* ps_data,const std::string & s_debug_parameter)//SetToDevice
 	{
 #ifdef _WIN32
+#ifdef _DEBUG
+		std::ofstream ofs("set.txt", std::ios::out | std::ios::app);
+		if (ofs) {
+			char buf[256];
+			std::snprintf(buf, sizeof(buf), "::>gen-set(offset,size)=(%u,%u)(0x04%x,0x04%x))\n", dw_offset, dw_size, dw_offset, dw_size);
+			ofs << buf;
+		}
+#endif
 		if (s_debug_parameter.empty()) {
 			ATLTRACE("::>gen-set(offset,size)=(%s,%u(%x),%u(%x))\n",  dw_offset, dw_offset, dw_size, dw_size);
 		}
