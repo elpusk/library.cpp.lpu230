@@ -2087,6 +2087,138 @@ public:
 		return b_result;
 	}
 
+	/**
+	* @brief generate "get all parameters" requests.
+	*
+	*	before call this method, you must get sytem name, version and type from device.
+	*	Unlike generate_get_parameters(), it disregards each element and 
+	*	receives SYSINFO_STD truncated to the maximum allowable size.
+	*/
+	bool generate_get_parameters_by_hyper_speed()
+	{
+		bool b_result(false);
+
+		std::vector< type_msr_track_Numer> v_track = { iso1_track ,iso2_track ,iso3_track };
+		do {
+			if (m_v_name.empty()) {
+				continue;
+			}
+			if (m_version.empty()) {
+				continue;
+			}
+
+			cfun_lpu237 tools(m_v_name, m_version);
+
+			if (!generate_enter_config_mode())//must be first
+				continue;
+
+			//m_version, m_b_device_is_standard and m_b_device_is_ibutton_only settting by generate_get_system_information_with_name.
+			// no need. _generate_get_version();
+			// no need. _generate_get_device_type();
+			// no need. _generate_get_version_strcuture();
+			// no need. _generate_get_name();
+			/////////////////////////////////////////////////////////////////////
+
+			uint32_t dw_offset(0), dw_remainder((uint32_t)sizeof(SYSINFO_STD));// 953 byets
+			const UINT32 dw_MAX_GET_SIZE(220-3);
+
+			b_result = true;
+			// SYSINFO 구조체를 MAX_GET_SIZE 단위로 나누어 읽기
+			while (dw_remainder > 0) {
+				UINT32 dw_read_size = dw_remainder > dw_MAX_GET_SIZE ? dw_MAX_GET_SIZE : dw_remainder;
+				b_result = _generate_config_get(dw_offset, dw_read_size, __func__);
+				if(!b_result){
+					break; // exit for
+				}
+
+				dw_offset += dw_read_size;
+				dw_remainder -= dw_read_size;
+			}//end while
+
+			if (!b_result) {
+				continue;
+			}
+
+			m_deque_generated_tx.push_back(gt_get_global_prepostfix_send_condition);
+			m_deque_generated_tx.push_back(gt_support_mmd1000);
+			m_deque_generated_tx.push_back(gt_get_interface);
+			m_deque_generated_tx.push_back(gt_get_language);
+			m_deque_generated_tx.push_back(gt_get_buzzer_frequency);
+			m_deque_generated_tx.push_back(gt_get_boot_run_time);
+			m_deque_generated_tx.push_back(gt_get_blanks);
+			m_deque_generated_tx.push_back(gt_get_orders);
+
+			//
+			if (tools.is_support_ibutton_in_kb_interface_prepost_tag()) {
+				m_deque_generated_tx.push_back(gt_get_prefix_ibutton);
+				m_deque_generated_tx.push_back(gt_get_postfix_ibutton);
+			}
+			if (tools.is_support_uart_prepostfix()) {
+				m_deque_generated_tx.push_back(gt_get_prefix_uart);
+				m_deque_generated_tx.push_back(gt_get_postfix_uart);
+			}
+
+			bool b_combination(false);
+			if (tools.is_support_msr_combination()) {
+				b_combination = true;
+			}
+
+			for (auto track : v_track) {
+				m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_enable_iso1 + track));
+				m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_direction1 + track));
+
+				if (b_combination) {
+					m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_combination1 + track));
+
+					for (int j = 0; j < 3; j++) {
+						m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_msr_max_size10 + track*v_track.size()+j));
+						m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_msr_bit_size10 + track * v_track.size() + j));
+						m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_msr_data_mask10 + track * v_track.size() + j));
+						m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_msr_use_parity10 + track * v_track.size() + j));
+						m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_msr_parity_type10 + track * v_track.size() + j));
+						m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_msr_stxl10 + track * v_track.size() + j));
+						m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_msr_etxl10 + track * v_track.size() + j));
+						m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_msr_use_error_correct10 + track * v_track.size() + j));
+						m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_msr_ecm_type10 + track * v_track.size() + j));
+						m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_msr_add_value10 + track * v_track.size() + j));
+						m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_private_prefix10 + track * v_track.size() + j));
+						m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_private_postfix10 + track * v_track.size() + j));
+					}//end for
+				}
+				else {
+					m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_private_prefix10 + track));
+					m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_private_postfix10 + track));
+				}
+			}//end for
+
+			m_deque_generated_tx.push_back(gt_get_global_prefix);
+			m_deque_generated_tx.push_back(gt_get_global_postfix);
+
+			if (tools.is_support_ibutton_in_kb_interface_remove_prepost_tag()) {
+				m_deque_generated_tx.push_back(gt_get_ibutton_remove);
+				m_deque_generated_tx.push_back(gt_get_prefix_ibutton_remove);
+				m_deque_generated_tx.push_back(gt_get_postfix_ibutton_remove);
+			}
+
+			b_result = false;
+
+			if (tools.is_support_ibutton_only_device_command() && m_b_device_is_standard) {
+				if (!_generate_get_device_ibutton_type())
+					continue;
+			}
+			if (tools.is_support_device_uid()) {
+				if (!_generate_get_uid())
+					continue;
+			}
+			//
+			if (!generate_leave_config_mode())
+				continue;
+			//
+			b_result = true;
+		} while (false);
+		return b_result;
+	}
+
 	void set_all_parameter_to_changed()
 	{
 		for (auto i = cp_GlobalPrePostfixSendCondition; i < cp_the_number_of_cp;) {
@@ -4414,10 +4546,37 @@ private:
 	{
 #ifdef _WIN32
 #ifdef _DEBUG
-		std::ofstream ofs("get.txt", std::ios::out | std::ios::app);
-		if (ofs) {
-			char buf[256];
-			std::snprintf(buf, sizeof(buf), "::>gen-get(offset,size)=(%u,%u)(0x04%x,0x04%x))\n", dw_offset, dw_size, dw_offset, dw_size);
+		static uint32_t dw_min_offset(UINT32_MAX), dw_max_offset(0), dw_size_of_max(0);
+		
+		char buf[256] = { 0, };
+		std::ofstream ofs;
+
+		if (dw_min_offset == UINT32_MAX) {
+			ofs.open("get.txt", std::ios::out | std::ios::trunc);
+			if (ofs.is_open()) {
+				// SYSINFO_STD
+				std::snprintf(buf, sizeof(buf), "::@sizeof(SYSINFO_STD)=%u\n", (uint32_t)sizeof(SYSINFO_STD));
+				ofs << buf;
+			}
+			//
+			dw_max_offset = dw_min_offset = dw_offset;
+			dw_size_of_max = dw_size;
+		}
+		else {
+			if (dw_offset < dw_min_offset) {
+				dw_min_offset = dw_offset;
+			}
+			if (dw_offset > dw_max_offset) {
+				dw_max_offset = dw_offset;
+				dw_size_of_max = dw_size;
+			}
+		}
+
+		if (!ofs.is_open()) {
+			ofs.open("get.txt", std::ios::out | std::ios::app);
+		}
+		if (ofs.is_open()) {
+			std::snprintf(buf, sizeof(buf), "::>gen-get(offset,size)=(%u,%u)(0x04%x,0x04%x)\n", dw_min_offset, dw_max_offset + dw_size_of_max, dw_min_offset, dw_max_offset + dw_size_of_max);
 			ofs << buf;
 		}
 #endif
@@ -6243,12 +6402,27 @@ private:
 	{
 #ifdef _WIN32
 #ifdef _DEBUG
+		static uint32_t dw_min_offset(UINT32_MAX), dw_max_offset(0), dw_size_of_max(0);
 		std::ofstream ofs("set.txt", std::ios::out | std::ios::app);
 		if (ofs) {
-			char buf[256];
-			std::snprintf(buf, sizeof(buf), "::>gen-set(offset,size)=(%u,%u)(0x04%x,0x04%x))\n", dw_offset, dw_size, dw_offset, dw_size);
+			if (dw_min_offset == UINT32_MAX) {
+				dw_max_offset = dw_min_offset = dw_offset;
+				dw_size_of_max = dw_size;
+			}
+			else {
+				if (dw_offset < dw_min_offset) {
+					dw_min_offset = dw_offset;
+				}
+				if (dw_offset > dw_max_offset) {
+					dw_max_offset = dw_offset;
+					dw_size_of_max = dw_size;
+				}
+			}
+			char buf[256] = { 0, };
+			std::snprintf(buf, sizeof(buf), "::>gen-set(offset,size)=(%u,%u)(0x04%x,0x04%x)\n", dw_min_offset, dw_max_offset + dw_size_of_max, dw_min_offset, dw_max_offset + dw_size_of_max);
 			ofs << buf;
 		}
+
 #endif
 		if (s_debug_parameter.empty()) {
 			ATLTRACE("::>gen-set(offset,size)=(%s,%u(%x),%u(%x))\n",  dw_offset, dw_offset, dw_size, dw_size);
