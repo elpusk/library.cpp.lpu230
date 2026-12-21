@@ -396,6 +396,58 @@ _mp::type_pair_bool_result_bool_complete cshare::io_save_all_variable_sys_parame
 	return std::make_pair(b_result, b_complete);
 }
 
+_mp::type_pair_bool_result_bool_complete cshare::io_save_all_variable_sys_parameter_by_hyper(bool b_first)
+{
+	bool b_result(false);
+	bool b_complete(true);
+
+	if (!m_ptr_dev) {
+		return std::make_pair(b_result, b_complete);
+	}
+	//
+	if (b_first) {
+		m_target_protocol_lpu237.clear_transaction();
+		m_target_protocol_lpu237.generate_get_parameters_by_hyper_speed();
+	}
+
+	_mp::type_v_buffer v_tx;
+	_mp::type_v_buffer v_rx;
+	size_t n_remainder_transaction(0);
+
+	do {
+		b_result = true;
+
+		n_remainder_transaction = m_target_protocol_lpu237.get_tx_transaction(v_tx);
+		if (v_tx.size() == 0)
+			continue;
+		//
+		if (!cshare::get_instance().io_write_read_sync(m_ptr_dev, v_tx, v_rx)) {
+			b_result = false;
+			break;
+		}
+
+		//waits the complete of tx.
+		if (!m_target_protocol_lpu237.set_rx_transaction(v_rx)) {
+			b_result = false;
+			break;
+		}
+		if (!m_target_protocol_lpu237.set_from_rx()) {
+			b_result = false;
+			break;
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+	} while (false);
+
+	if (n_remainder_transaction <= 0) {
+		m_target_protocol_lpu237.clear_transaction();
+	}
+
+	if (b_result && n_remainder_transaction > 0) {
+		b_complete = false;
+	}
+	return std::make_pair(b_result, b_complete);
+}
+
 std::pair<bool, std::string> cshare::io_load_basic_sys_parameter(_mp::clibhid_dev::type_ptr& ptr_recoverd_dev)
 {
 	bool b_result(false);
