@@ -1721,7 +1721,7 @@ bool cupdater::_updates_sub_thread_backup_system_param(int& n_step)
 		bool b_first(true);
 		do {
 			++n_step;
-			std::tie(b_result, b_complete) = sh.io_save_all_variable_sys_parameter(b_first);
+			std::tie(b_result, b_complete) = sh.io_save_all_variable_sys_parameter_by_hyper(b_first);
 			b_first = false;
 			if (b_result) {
 #ifdef _WIN32

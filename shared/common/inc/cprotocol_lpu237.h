@@ -3050,6 +3050,124 @@ public:
 	}
 
 	/**
+	* @brief set parameters with the response of generate_get_parameters_by_hyper_speed()
+	*/
+	bool set_parameters_from_rx_by_hyper_speed()
+	{
+		bool b_result(false), b_more(true);
+		_mp::type_v_buffer v_response, v_rsp;
+
+		do {
+			
+			v_rsp.clear();
+			if (!is_success_rx(v_rsp, true)) {
+				if (size_rx_transaction() != 0) {
+					break;// error case
+				}
+			}
+
+			if (!v_rsp.empty()) {
+				_type_response* p_rsp = (_type_response*)&v_rsp[0];
+				size_t n_size = (size_t)p_rsp->c_size;
+				if ((n_size + 3) > v_rsp.size()) {
+					break;// error case
+				}
+
+				std::copy(p_rsp->s_data, p_rsp->s_data + n_size, std::back_inserter(v_response));
+			}
+			else {
+				break;// error case
+			}
+
+			if (size_rx_transaction() == 0) {
+				b_more = false; // the end of partial packets
+			}
+		} while (b_more);
+
+		do {
+			if (v_response.empty() || b_more) {
+				continue; //error
+			}
+			if (v_response.size() != sizeof(SYSINFO_STD)) {
+				continue; //error
+			}
+
+			PSYSINFO_STD p_sysinfo_std((PSYSINFO_STD)&v_response[0]);
+			PSYSINFO p_sysinfo((PSYSINFO)&v_response[0]);
+			if(p_sysinfo_std->dwSize == sizeof(SYSINFO_STD)) {
+				p_sysinfo = nullptr;
+				
+			}
+			else if(p_sysinfo->dwSize == sizeof(SYSINFO)) {
+				//받은 데이터가 SYSINFO structure 의 경우
+			}
+			else{
+				continue; //error
+			}
+
+			b_result = true;
+			//
+			_set_blanks(p_sysinfo_std);
+			_set_version_structure(p_sysinfo_std);
+			_set_name(p_sysinfo_std);
+			_set_version(p_sysinfo_std);
+			_set_interface(p_sysinfo_std);
+			_set_buzzer_frequency(p_sysinfo_std);
+			//ignore nNormalWDT
+			_set_boot_run_time(p_sysinfo_std);
+			//ignore UARTINFO Uart;
+
+			//CONTAINER_INFO_MSR_OBJ ContainerInfoMsrObj;
+			_set_global_pre_postfix_send_condition(p_sysinfo_std);
+			_set_global_prefix(p_sysinfo_std);
+			_set_global_postfix(p_sysinfo_std);
+			_set_track_of_orders(p_sysinfo_std);
+
+			//InfoMsr
+			_set_enable_track(p_sysinfo_std);
+			_set_combination(p_sysinfo_std);
+
+			_set_msr_max_size(p_sysinfo_std);
+			_set_msr_bit_size(p_sysinfo_std);
+			_set_msr_data_mask(p_sysinfo_std);
+			_set_msr_use_parity(p_sysinfo_std);
+			_set_msr_parity_type(p_sysinfo_std);
+			_set_msr_stxl(p_sysinfo_std);
+			_set_msr_etxl(p_sysinfo_std);
+			_set_msr_use_error_correct(p_sysinfo_std);
+			_set_msr_ecm_type(p_sysinfo_std);
+			_set_direction(p_sysinfo_std);
+			_set_msr_add_value(p_sysinfo_std);
+			_set_private_prefix(p_sysinfo_std);
+			_set_private_postfix(p_sysinfo_std);
+			
+			_set_language(p_sysinfo_std);//KeyMap[MSROBJ_INFO_COMB_NUM]
+
+			if(p_sysinfo != nullptr){
+				// current strucure is SYSINFO
+				continue;
+			}
+			// SYSINFO_STD only member
+			///////////////////////////////
+			//InfoIButton
+			_set_ibutton_prefix(p_sysinfo_std);
+			_set_ibutton_postfix(p_sysinfo_std);
+
+			//InfoUart
+			_set_uart_prefix(p_sysinfo_std);
+			_set_uart_postfix(p_sysinfo_std);
+
+			//RemoveItemTag
+			_set_ibutton_remove(p_sysinfo_std);
+
+			//InfoIButtonRemove
+			_set_ibutton_prefix_remove(p_sysinfo_std);
+			_set_ibutton_postfix_remove(p_sysinfo_std);
+
+		} while (false);
+		return b_result;
+	}
+	/**
 	* @brief only use for debugging
 	*/
 	bool generate_set_key_map_for_debugging()
@@ -3088,6 +3206,25 @@ private:
 
 	//set by response data.
 	///////////////////////////////////////////////////////////////////////////////
+	bool _set_version(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+			m_version = cprotocol_lpu237::type_version(
+				p_sysinfo_std->sSysVer[0]
+				, p_sysinfo_std->sSysVer[1]
+				, p_sysinfo_std->sSysVer[2]
+				, p_sysinfo_std->sSysVer[3]
+			);
+			//
+			b_result = true;
+		}while(false);
+		return b_result;
+	}
 	bool _set_version_by_rx()
 	{
 		bool b_result(false);
@@ -3103,6 +3240,26 @@ private:
 			//
 			b_result = true;
 		} while (false);
+		return b_result;
+	}
+
+	bool _set_version_structure(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+			m_version_structure = cprotocol_lpu237::type_version(
+				p_sysinfo_std->sStrucVer[0]
+				, p_sysinfo_std->sStrucVer[1]
+				, p_sysinfo_std->sStrucVer[2]
+				, p_sysinfo_std->sStrucVer[3]
+			);
+			//
+			b_result = true;
+		}while(false);
 		return b_result;
 	}
 	bool _set_version_structure_by_rx()
@@ -3122,6 +3279,21 @@ private:
 		return b_result;
 	}
 
+	bool _set_name(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+			m_v_name.resize(SYSTEM_SIZE_NAME, 0);
+			std::copy(p_sysinfo_std->sName, p_sysinfo_std->sName+SYSTEM_SIZE_NAME, std::begin(m_v_name));
+			//
+			b_result = true;
+		}while(false);
+		return b_result;
+	}
 	bool _set_name_by_rx()
 	{
 		bool b_result(false);
@@ -3214,6 +3386,28 @@ private:
 		} while (false);
 		return b_result;
 	}
+
+	bool _set_global_pre_postfix_send_condition(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+
+			if(p_sysinfo_std->ContainerInfoMsrObj.nGlobalTagCondition){
+				m_b_global_pre_postfix_send_condition = true;
+			}
+			else{
+				m_b_global_pre_postfix_send_condition = false;
+			}
+			//
+			b_result = true;
+		}while(false);
+		return b_result;
+	}
+
 	bool _set_global_pre_postfix_send_condition_by_rx()
 	{
 		bool b_result(false);
@@ -3237,6 +3431,20 @@ private:
 		} while (false);
 		return b_result;
 	}
+	bool _set_interface(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+			m_interface = (type_system_interface)p_sysinfo_std->Interface;
+			//
+			b_result = true;
+		}while(false);
+		return b_result;
+	}
 	bool _set_interface_by_rx()
 	{
 		bool b_result(false);
@@ -3253,6 +3461,23 @@ private:
 		} while (false);
 		return b_result;
 	}
+
+	bool _set_language(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+
+			m_language_index = (type_keyboard_language_index)p_sysinfo_std->ContainerInfoMsrObj.KeyMap.nMappingTableIndex;
+			//
+			b_result = true;
+		}while(false);
+		return b_result;
+	}
+
 	bool _set_language_by_rx()
 	{
 		bool b_result(false);
@@ -3272,6 +3497,22 @@ private:
 		} while (false);
 		return b_result;
 	}
+
+	bool _set_buzzer_frequency(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+
+			m_dw_buzzer_frequency = p_sysinfo_std->nBuzzerFrequency;
+			//
+			b_result = true;
+		}while(false);
+		return b_result;
+	}
 	bool _set_buzzer_frequency_by_rx()
 	{
 		bool b_result(false);
@@ -3288,6 +3529,22 @@ private:
 		} while (false);
 		return b_result;
 	}
+
+	bool _set_boot_run_time(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+			m_dw_boot_run_time = p_sysinfo_std->nBootRunTime;
+			//
+			b_result = true;
+		}while(false);
+		return b_result;
+	}
+
 	bool _set_boot_run_time_by_rx()
 	{
 		bool b_result(false);
@@ -3302,6 +3559,28 @@ private:
 			std::copy(&p_response->s_data[0], &p_response->s_data[p_response->c_size], (unsigned char*)&m_dw_boot_run_time);
 			b_result = true;
 		} while (false);
+		return b_result;
+	}
+
+	bool _set_enable_track(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+			for( int i=0; i<3; i++ ){
+				if(p_sysinfo_std->InfoMsr[i].cEnableTrack){
+					m_b_enable_iso[i] = true;
+				}
+				else{
+					m_b_enable_iso[i] = false;
+				}
+			}//end for
+			//
+			b_result = true;
+		}while(false);
 		return b_result;
 	}
 
@@ -3338,6 +3617,25 @@ private:
 		} while (false);
 		return b_result;
 	}
+
+	bool _set_direction(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+
+			for(int i=0; i<3; i++){
+				m_direction[i] = (type_direction)p_sysinfo_std->InfoMsr[i].cRDirect[0];
+			}//end for
+			//
+			b_result = true;
+		}while(false);
+		return b_result;
+	}
+
 	bool _set_direction_by_rx(type_msr_track_Numer track)
 	{
 		bool b_result(false);
@@ -3369,6 +3667,23 @@ private:
 		return b_result;
 	}
 
+	bool _set_global_prefix(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+			PMSR_TAG p_tag = &(p_sysinfo_std->ContainerInfoMsrObj.GlobalPrefix);
+			m_v_global_prefix.resize(p_tag->cSize, 0); m_v_global_prefix.assign(m_v_global_prefix.size(), 0);
+			std::copy(&p_tag->sTag[0], &p_tag->sTag[p_tag->cSize], std::begin(m_v_global_prefix));
+			//
+			b_result = true;
+		}while(false);
+		return b_result;
+	}
+
 	bool _set_global_prefix_by_rx()
 	{
 		bool b_result(false);
@@ -3387,6 +3702,24 @@ private:
 		} while (false);
 		return b_result;
 	}
+
+	bool _set_global_postfix(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+			PMSR_TAG p_tag = &(p_sysinfo_std->ContainerInfoMsrObj.GlobalPostfix);
+			m_v_global_postfix.resize(p_tag->cSize, 0); m_v_global_postfix.assign(m_v_global_postfix.size(), 0);
+			std::copy(&p_tag->sTag[0], &p_tag->sTag[p_tag->cSize], std::begin(m_v_global_postfix));
+			//
+			b_result = true;
+		}while(false);
+		return b_result;
+	}
+
 	bool _set_global_postfix_by_rx()
 	{
 		bool b_result(false);
@@ -3403,6 +3736,31 @@ private:
 			std::copy(&p_tag->sTag[0], &p_tag->sTag[p_tag->cSize], std::begin(m_v_global_postfix));
 			b_result = true;
 		} while (false);
+		return b_result;
+	}
+
+	bool _set_private_prefix(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+			PMSR_TAG p_tag = nullptr;
+
+			for( int i=0; i<3; i++){
+				for( int j=0; j<3; j++){
+					p_tag = &(p_sysinfo_std->InfoMsr[i].PrivatePrefix[j]);
+
+					m_v_private_prefix[i][j].resize(p_tag->cSize, 0); 
+					m_v_private_prefix[i][j].assign(m_v_private_prefix[i][j].size(), 0);
+					std::copy(&p_tag->sTag[0], &p_tag->sTag[p_tag->cSize], std::begin(m_v_private_prefix[i][j]));
+				}
+			}//end for i
+			//
+			b_result = true;
+		}while(false);
 		return b_result;
 	}
 
@@ -3475,6 +3833,32 @@ private:
 		} while (false);
 		return b_result;
 	}
+
+	bool _set_private_postfix(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+			PMSR_TAG p_tag = nullptr;
+
+			for( int i=0; i<3; i++){
+				for( int j=0; j<3; j++){
+					p_tag = &(p_sysinfo_std->InfoMsr[i].PrivatePostfix[j]);
+
+					m_v_private_postfix[i][j].resize(p_tag->cSize, 0); 
+					m_v_private_postfix[i][j].assign(m_v_private_postfix[i][j].size(), 0);
+					std::copy(&p_tag->sTag[0], &p_tag->sTag[p_tag->cSize], std::begin(m_v_private_postfix[i][j]));
+				}
+			}//end for i
+			//
+			b_result = true;
+		}while(false);
+		return b_result;
+	}
+
 	bool _set_private_postfix_by_rx(type_msr_track_Numer track, int n_combi)
 	{
 		bool b_result(false);
@@ -3545,6 +3929,23 @@ private:
 		return b_result;
 	}
 
+	bool _set_ibutton_prefix(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+			PMSR_TAG p_tag = &(p_sysinfo_std->InfoIButton.GlobalPrefix);
+			m_v_prefix_ibutton.resize(p_tag->cSize, 0); m_v_prefix_ibutton.assign(m_v_prefix_ibutton.size(), 0);
+			std::copy(&p_tag->sTag[0], &p_tag->sTag[p_tag->cSize], std::begin(m_v_prefix_ibutton));
+			//
+			b_result = true;
+		}while(false);
+		return b_result;
+	}
+
 	bool _set_ibutton_prefix_by_rx()
 	{
 		bool b_result(false);
@@ -3563,6 +3964,24 @@ private:
 		} while (false);
 		return b_result;
 	}
+
+	bool _set_ibutton_postfix(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+			PMSR_TAG p_tag = &(p_sysinfo_std->InfoIButton.GlobalPostfix);
+			m_v_postfix_ibutton.resize(p_tag->cSize, 0); m_v_postfix_ibutton.assign(m_v_postfix_ibutton.size(), 0);
+			std::copy(&p_tag->sTag[0], &p_tag->sTag[p_tag->cSize], std::begin(m_v_postfix_ibutton));
+			//
+			b_result = true;
+		}while(false);
+		return b_result;
+	}
+
 	bool _set_ibutton_postfix_by_rx()
 	{
 		bool b_result(false);
@@ -3581,6 +4000,24 @@ private:
 		} while (false);
 		return b_result;
 	}
+
+	bool _set_uart_prefix(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+			PMSR_TAG p_tag = &(p_sysinfo_std->InfoUart.GlobalPrefix);
+			m_v_prefix_uart.resize(p_tag->cSize, 0); m_v_prefix_uart.assign(m_v_prefix_uart.size(), 0);
+			std::copy(&p_tag->sTag[0], &p_tag->sTag[p_tag->cSize], std::begin(m_v_prefix_uart));
+			//
+			b_result = true;
+		}while(false);
+		return b_result;
+	}
+
 	bool _set_uart_prefix_by_rx()
 	{
 		bool b_result(false);
@@ -3599,6 +4036,24 @@ private:
 		} while (false);
 		return b_result;
 	}
+
+	bool _set_uart_postfix(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+			PMSR_TAG p_tag = &(p_sysinfo_std->InfoUart.GlobalPostfix);
+			m_v_postfix_uart.resize(p_tag->cSize, 0); m_v_postfix_uart.assign(m_v_postfix_uart.size(), 0);
+			std::copy(&p_tag->sTag[0], &p_tag->sTag[p_tag->cSize], std::begin(m_v_postfix_uart));
+			//
+			b_result = true;
+		}while(false);
+		return b_result;
+	}
+
 	bool _set_uart_postfix_by_rx()
 	{
 		bool b_result(false);
@@ -3618,6 +4073,84 @@ private:
 		return b_result;
 	}
 
+	void _set_para_by_blank()
+	{
+		if (m_c_blank[3] & 0x08)
+			m_b_mmd1100_is_iso_mode = true;
+		else
+			m_b_mmd1100_is_iso_mode = false;
+		//
+
+		if (m_c_blank[2] & 0x01)
+			m_b_f12_ibutton = true;
+		else
+			m_b_f12_ibutton = false;
+		//
+		if (m_c_blank[2] & 0x02)
+			m_b_zeros_ibutton = false;
+		else
+			m_b_zeros_ibutton = true;
+		//
+		if (m_c_blank[2] & 0x04)
+			m_b_zeros_7times_ibutton = true;
+		else
+			m_b_zeros_7times_ibutton = false;
+		//
+		if (m_c_blank[2] & 0x08)
+			m_b_addmit_code_stick_ibutton = true;
+		else
+			m_b_addmit_code_stick_ibutton = false;
+		//
+		m_c_ibutton_start_code_zero_base_index = (m_c_blank[0] >> 4);
+		m_c_ibutton_stop_code_zero_base_index = (0x0F & m_c_blank[0]);
+		//
+		m_c_mmd1100_reset_interval = (m_c_blank[1] >> 4);
+		//
+		if (m_c_blank[1] & 0x01) {
+			m_b_indicate_success_if_any_trace_ok = true;
+		}
+		else {
+			m_b_indicate_success_if_any_trace_ok = false;
+		}
+		//
+		if (m_c_blank[1] & 0x02) {
+			m_b_ignore_1track_if_12_is_equal = true;
+		}
+		else {
+			m_b_ignore_1track_if_12_is_equal = false;
+		}
+		//
+		if (m_c_blank[1] & 0x04) {
+			m_b_ignore_3track_if_12_is_equal = true;
+		}
+		else {
+			m_b_ignore_3track_if_12_is_equal = false;
+		}
+		//
+		if (m_c_blank[1] & 0x08) {
+			m_b_ignore_colron = true;
+		}
+		else {
+			m_b_ignore_colron = false;
+		}
+	}
+
+	bool _set_blanks(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+			std::copy(p_sysinfo_std->cBlank,p_sysinfo_std->cBlank+SYSTEM_SIZE_BLANK,(unsigned char*)&m_c_blank[0]);
+
+			_set_para_by_blank();
+			b_result = true;
+		}while(false);
+		return b_result;
+	}
+
 	bool _set_blanks_by_rx()
 	{
 		bool b_result(false);
@@ -3631,67 +4164,27 @@ private:
 				continue;
 			std::copy(&p_response->s_data[0], &p_response->s_data[p_response->c_size], (unsigned char*)&m_c_blank[0]);
 
-			if (m_c_blank[3] & 0x08)
-				m_b_mmd1100_is_iso_mode = true;
-			else
-				m_b_mmd1100_is_iso_mode = false;
-			//
-
-			if (m_c_blank[2] & 0x01)
-				m_b_f12_ibutton = true;
-			else
-				m_b_f12_ibutton = false;
-			//
-			if (m_c_blank[2] & 0x02)
-				m_b_zeros_ibutton = false;
-			else
-				m_b_zeros_ibutton = true;
-			//
-			if (m_c_blank[2] & 0x04)
-				m_b_zeros_7times_ibutton = true;
-			else
-				m_b_zeros_7times_ibutton = false;
-			//
-			if (m_c_blank[2] & 0x08)
-				m_b_addmit_code_stick_ibutton = true;
-			else
-				m_b_addmit_code_stick_ibutton = false;
-			//
-			m_c_ibutton_start_code_zero_base_index = (m_c_blank[0] >> 4);
-			m_c_ibutton_stop_code_zero_base_index = (0x0F & m_c_blank[0]);
-			//
-			m_c_mmd1100_reset_interval = (m_c_blank[1] >> 4);
-			//
-			if (m_c_blank[1] & 0x01) {
-				m_b_indicate_success_if_any_trace_ok = true;
-			}
-			else {
-				m_b_indicate_success_if_any_trace_ok = false;
-			}
-			//
-			if (m_c_blank[1] & 0x02) {
-				m_b_ignore_1track_if_12_is_equal = true;
-			}
-			else {
-				m_b_ignore_1track_if_12_is_equal = false;
-			}
-			//
-			if (m_c_blank[1] & 0x04) {
-				m_b_ignore_3track_if_12_is_equal = true;
-			}
-			else {
-				m_b_ignore_3track_if_12_is_equal = false;
-			}
-			//
-			if (m_c_blank[1] & 0x08) {
-				m_b_ignore_colron = true;
-			}
-			else {
-				m_b_ignore_colron = false;
-			}
-
+			_set_para_by_blank();
 			b_result = true;
 		} while (false);
+		return b_result;
+	}
+
+	bool _set_track_of_orders(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+
+			for(int i=0; i<cprotocol_lpu237::the_number_of_track; i++){
+				m_n_order_of_track[i] = p_sysinfo_std->ContainerInfoMsrObj.nOrderObject[i];
+			}//end for
+			//
+			b_result = true;
+		}while(false);
 		return b_result;
 	}
 
@@ -3714,6 +4207,24 @@ private:
 			}//end for
 			b_result = true;
 		} while (false);
+		return b_result;
+	}
+
+	bool _set_combination(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+
+			for(int i=0; i<3; i++){
+				m_n_combination[i] = p_sysinfo_std->InfoMsr[i].cSupportNum;
+			}//end for
+			//
+			b_result = true;
+		}while(false);
 		return b_result;
 	}
 
@@ -3747,6 +4258,26 @@ private:
 			//
 			b_result = true;
 		} while (false);
+		return b_result;
+	}
+
+	bool _set_msr_max_size(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+
+			for(int i=0; i<3; i++){
+				for(int j=0; j<3; j++){
+					m_n_msr_max_size[i][j] = p_sysinfo_std->InfoMsr[i].cMaxSize[j];
+				}// end for j
+			}//end for
+			//
+			b_result = true;
+		}while(false);
 		return b_result;
 	}
 
@@ -3816,6 +4347,26 @@ private:
 			//
 			b_result = true;
 		} while (false);
+		return b_result;
+	}
+
+	bool _set_msr_bit_size(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+
+			for(int i=0; i<3; i++){
+				for(int j=0; j<3; j++){
+					m_n_msr_bit_size[i][j] = p_sysinfo_std->InfoMsr[i].cBitSize[j];
+				}// end for j
+			}//end for
+			//
+			b_result = true;
+		}while(false);
 		return b_result;
 	}
 
@@ -3889,6 +4440,26 @@ private:
 	}
 
 	//
+	bool _set_msr_data_mask(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+
+			for(int i=0; i<3; i++){
+				for(int j=0; j<3; j++){
+					m_n_msr_data_mask[i][j] = p_sysinfo_std->InfoMsr[i].cDataMask[j];
+				}// end for j
+			}//end for
+			//
+			b_result = true;
+		}while(false);
+		return b_result;
+	}
+
 	bool _set_msr_data_mask_by_rx(type_msr_track_Numer track, int n_combi)
 	{
 		bool b_result(false);
@@ -3959,6 +4530,32 @@ private:
 	}
 
 	//
+	bool _set_msr_use_parity(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+
+			for(int i=0; i<3; i++){
+				for(int j=0; j<3; j++){
+					if(p_sysinfo_std->InfoMsr[i].bUseParity[j]){
+						m_b_msr_use_parity[i][j] = true;
+					}
+					else{
+						m_b_msr_use_parity[i][j] = false;
+					}
+
+				}// end for j
+			}//end for
+			//
+			b_result = true;
+		}while(false);
+		return b_result;
+	}
+
 	bool _set_msr_use_parity_by_rx(type_msr_track_Numer track, int n_combi)
 	{
 		bool b_result(false);
@@ -4033,6 +4630,25 @@ private:
 		return b_result;
 	}
 
+	bool _set_msr_parity_type(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+
+			for(int i=0; i<3; i++){
+				for(int j=0; j<3; j++){
+					m_c_msr_parity_type[i][j] = p_sysinfo_std->InfoMsr[i].cParityType[j];
+				}// end for j
+			}//end for
+			//
+			b_result = true;
+		}while(false);
+		return b_result;
+	}
 	//
 	bool _set_msr_parity_type_by_rx(type_msr_track_Numer track, int n_combi)
 	{
@@ -4104,6 +4720,26 @@ private:
 	}
 
 	//
+	bool _set_msr_stxl(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+
+			for(int i=0; i<3; i++){
+				for(int j=0; j<3; j++){
+					m_c_msr_stxl[i][j] = p_sysinfo_std->InfoMsr[i].cSTX_L[j];
+				}// end for j
+			}//end for
+			//
+			b_result = true;
+		}while(false);
+		return b_result;
+	}
+
 	bool _set_msr_stxl_by_rx(type_msr_track_Numer track, int n_combi)
 	{
 		bool b_result(false);
@@ -4170,6 +4806,26 @@ private:
 			//
 			b_result = true;
 		} while (false);
+		return b_result;
+	}
+
+	bool _set_msr_etxl(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+
+			for(int i=0; i<3; i++){
+				for(int j=0; j<3; j++){
+					m_c_msr_etxl[i][j] = p_sysinfo_std->InfoMsr[i].cETX_L[j];
+				}// end for j
+			}//end for
+			//
+			b_result = true;
+		}while(false);
 		return b_result;
 	}
 
@@ -4243,6 +4899,32 @@ private:
 	}
 
 	//
+	bool _set_msr_use_error_correct(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+
+			for(int i=0; i<3; i++){
+				for(int j=0; j<3; j++){
+					if(p_sysinfo_std->InfoMsr[i].bUseErrorCorrect[j]){
+						m_b_msr_use_error_correct[i][j] = true;
+					}
+					else{
+						m_b_msr_use_error_correct[i][j] = false;
+					}
+
+				}// end for j
+			}//end for
+			//
+			b_result = true;
+		}while(false);
+		return b_result;
+	}
+
 	bool _set_msr_use_error_correct_by_rx(type_msr_track_Numer track, int n_combi)
 	{
 		bool b_result(false);
@@ -4318,6 +5000,26 @@ private:
 	}
 
 	//
+	bool _set_msr_ecm_type(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+
+			for(int i=0; i<3; i++){
+				for(int j=0; j<3; j++){
+					m_c_msr_ecm_type[i][j] = p_sysinfo_std->InfoMsr[i].cECMType[j];
+				}// end for j
+			}//end for
+			//
+			b_result = true;
+		}while(false);
+		return b_result;
+	}
+
 	bool _set_msr_ecm_type_by_rx(type_msr_track_Numer track, int n_combi)
 	{
 		bool b_result(false);
@@ -4388,6 +5090,26 @@ private:
 	}
 
 	//
+	bool _set_msr_add_value(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+
+			for(int i=0; i<3; i++){
+				for(int j=0; j<3; j++){
+					m_n_msr_add_value[i][j] = (uint32_t)p_sysinfo_std->InfoMsr[i].cAddValue[j];
+				}// end for j
+			}//end for
+			//
+			b_result = true;
+		}while(false);
+		return b_result;
+	}
+
 	bool _set_msr_add_value_by_rx(type_msr_track_Numer track, int n_combi)
 	{
 		bool b_result(false);
@@ -4457,6 +5179,23 @@ private:
 		return b_result;
 	}
 
+	bool _set_ibutton_remove(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+			PREMOVE_IBUTTON_TAG p_tag = &(p_sysinfo_std->RemoveItemTag);
+			m_v_ibutton_remove.resize(p_tag->cSize, 0); m_v_ibutton_remove.assign(m_v_ibutton_remove.size(), 0);
+			std::copy(&p_tag->sTag[0], &p_tag->sTag[p_tag->cSize], std::begin(m_v_ibutton_remove));
+			//
+			b_result = true;
+		}while(false);
+		return b_result;
+	}
+
 	bool _set_ibutton_remove_by_rx()
 	{
 		bool b_result(false);
@@ -4473,6 +5212,23 @@ private:
 			std::copy(&p_tag->sTag[0], &p_tag->sTag[p_tag->cSize], std::begin(m_v_ibutton_remove));
 			b_result = true;
 		} while (false);
+		return b_result;
+	}
+
+	bool _set_ibutton_prefix_remove(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+			PMSR_TAG p_tag = &(p_sysinfo_std->InfoIButtonRemove.GlobalPrefix);
+			m_v_prefix_ibutton_remove.resize(p_tag->cSize, 0); m_v_prefix_ibutton_remove.assign(m_v_prefix_ibutton_remove.size(), 0);
+			std::copy(&p_tag->sTag[0], &p_tag->sTag[p_tag->cSize], std::begin(m_v_prefix_ibutton_remove));
+			//
+			b_result = true;
+		}while(false);
 		return b_result;
 	}
 
@@ -4494,6 +5250,24 @@ private:
 		} while (false);
 		return b_result;
 	}
+
+	bool _set_ibutton_postfix_remove(PSYSINFO_STD p_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do{
+			if(p_sysinfo_std == nullptr){
+				continue;
+			}
+			PMSR_TAG p_tag = &(p_sysinfo_std->InfoIButtonRemove.GlobalPostfix);
+			m_v_postfix_ibutton_remove.resize(p_tag->cSize, 0); m_v_postfix_ibutton_remove.assign(m_v_postfix_ibutton_remove.size(), 0);
+			std::copy(&p_tag->sTag[0], &p_tag->sTag[p_tag->cSize], std::begin(m_v_postfix_ibutton_remove));
+			//
+			b_result = true;
+		}while(false);
+		return b_result;
+	}
+
 	bool _set_ibutton_postfix_remove_by_rx()
 	{
 		bool b_result(false);

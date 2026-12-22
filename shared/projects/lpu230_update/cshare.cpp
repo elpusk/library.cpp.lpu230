@@ -412,6 +412,7 @@ _mp::type_pair_bool_result_bool_complete cshare::io_save_all_variable_sys_parame
 
 	_mp::type_v_buffer v_tx;
 	_mp::type_v_buffer v_rx;
+
 	size_t n_remainder_transaction(0);
 
 	do {
@@ -426,12 +427,7 @@ _mp::type_pair_bool_result_bool_complete cshare::io_save_all_variable_sys_parame
 			break;
 		}
 
-		//waits the complete of tx.
 		if (!m_target_protocol_lpu237.set_rx_transaction(v_rx)) {
-			b_result = false;
-			break;
-		}
-		if (!m_target_protocol_lpu237.set_from_rx()) {
 			b_result = false;
 			break;
 		}
@@ -439,12 +435,16 @@ _mp::type_pair_bool_result_bool_complete cshare::io_save_all_variable_sys_parame
 	} while (false);
 
 	if (n_remainder_transaction <= 0) {
+		if (b_result) {
+			b_result = m_target_protocol_lpu237.set_parameters_from_rx_by_hyper_speed();
+		}
 		m_target_protocol_lpu237.clear_transaction();
 	}
 
 	if (b_result && n_remainder_transaction > 0) {
 		b_complete = false;
 	}
+
 	return std::make_pair(b_result, b_complete);
 }
 
