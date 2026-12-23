@@ -31,8 +31,12 @@ public:
 
 public:
 	_mp::type_pair_bool_result_bool_complete io_save_all_variable_sys_parameter(bool b_first);
-	_mp::type_pair_bool_result_bool_complete io_save_all_variable_sys_parameter_by_hyper(bool b_first);
-	std::pair<bool,std::string> io_load_basic_sys_parameter(_mp::clibhid_dev::type_ptr& ptr_recoverd_dev);
+	_mp::type_pair_bool_result_bool_complete io_save_all_variable_sys_parameter_by_hyper(
+		bool b_first
+		, PSYSINFO_STD p_out_sysinfo_std = nullptr
+	);
+	std::pair<bool, std::string> io_load_basic_sys_parameter_after_update(_mp::clibhid_dev::type_ptr& ptr_recoverd_dev);
+	std::pair<bool, std::string> io_load_basic_sys_parameter_after_update_by_hyper(_mp::clibhid_dev::type_ptr& ptr_recoverd_dev);
 	bool io_set_interface(_mp::clibhid_dev::type_ptr& ptr_recoverd_dev);
 	bool io_set_mmd1100_to_iso_mode(_mp::clibhid_dev::type_ptr& ptr_recoverd_dev);
 
@@ -40,6 +44,11 @@ public:
 		bool b_first
 		, _mp::clibhid_dev::type_ptr & ptr_recoverd_dev
 		, std::string & s_out_error
+	);
+	_mp::type_pair_bool_result_bool_complete io_recover_all_variable_sys_parameter_by_hyper(
+		bool b_first
+		, _mp::clibhid_dev::type_ptr& ptr_recoverd_dev
+		, std::string& s_out_error
 	);
 
 	/**
@@ -121,6 +130,10 @@ public:
 	cshare& set_display_ui(bool b_display);
 
 	cshare& set_plugin_device_info_after_update(const _mp::clibhid_dev_info& dev_info_after_update);
+
+	cshare& set_hyper_mode(bool b_hyper);
+	
+	bool is_hyper_mode() const;
 
 
 	bool get_display_ui() const;
@@ -257,6 +270,8 @@ private:
 	void _set_firmware_size(size_t n_size_fw);
 
 private:
+	bool m_b_hyper_mode; // if this is true, hyper mode operation is processed.
+
 	_mp::clibhid_dev_info m_plugin_dev_info_after_update; // device info after update.
 
 	bool m_b_display; // display(default) ui or not

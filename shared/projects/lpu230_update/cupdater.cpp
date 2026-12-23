@@ -1458,6 +1458,7 @@ void cupdater::_updates_thread_function()
 
 	bool b_need_close_lpu23x(false);
 	bool b_need_close_bootloader(false);
+	SYSINFO_STD sysinf_std{ 0, }; // for hyper speed mode
 
 	while (m_b_is_running){
 		std::this_thread::sleep_for(std::chrono::milliseconds(500)); // Sleep to avoid busy waiting
@@ -1700,7 +1701,10 @@ void cupdater::_updates_thread_function()
 
 }
 
-bool cupdater::_updates_sub_thread_backup_system_param(int& n_step)
+bool cupdater::_updates_sub_thread_backup_system_param(
+	int& n_step
+	, PSYSINFO_STD p_out_sysinfo_std /*= nullptr*/
+)
 {
 #ifdef _WIN32
 	ATLTRACE(L"_updates_sub_thread_backup_system_param()\n");
@@ -1721,7 +1725,15 @@ bool cupdater::_updates_sub_thread_backup_system_param(int& n_step)
 		bool b_first(true);
 		do {
 			++n_step;
-			std::tie(b_result, b_complete) = sh.io_save_all_variable_sys_parameter_by_hyper(b_first);
+			if (sh.is_hyper_mode()) {
+				std::tie(b_result, b_complete) = sh.io_save_all_variable_sys_parameter_by_hyper(
+					b_first
+					,p_out_sysinfo_std
+				);
+			}
+			else {
+				std::tie(b_result, b_complete) = sh.io_save_all_variable_sys_parameter(b_first);
+			}
 			b_first = false;
 			if (b_result) {
 #ifdef _WIN32
@@ -2270,7 +2282,12 @@ bool cupdater::_updates_sub_thread_recover_system_param(int& n_step, const _mp::
 		}
 
 		std::string s_error;
-		std::tie(b_result, s_error) = sh.io_load_basic_sys_parameter(ptr_dev);
+		if (sh.is_hyper_mode()) {
+			std::tie(b_result, s_error) = sh.io_load_basic_sys_parameter_after_update_by_hyper(ptr_dev);//recover_system_param
+		}
+		else {
+			std::tie(b_result, s_error) = sh.io_load_basic_sys_parameter_after_update(ptr_dev);//recover_system_param
+		}
 		if (!b_result){
 			s_msg_error = "ERROR - loading the updated lpu23x info.(";
 			s_msg_error += s_error;
@@ -2281,7 +2298,12 @@ bool cupdater::_updates_sub_thread_recover_system_param(int& n_step, const _mp::
 
 		do {
 			++n_step;
-			std::tie(b_result, b_complete) = sh.io_recover_all_variable_sys_parameter(b_first, ptr_dev, s_error);
+			if( sh.is_hyper_mode()){
+				std::tie(b_result, b_complete) = sh.io_recover_all_variable_sys_parameter_by_hyper(b_first, ptr_dev, s_error);
+			}
+			else {
+				std::tie(b_result, b_complete) = sh.io_recover_all_variable_sys_parameter(b_first, ptr_dev, s_error);
+			}
 			b_first = false;
 			if (b_result) {
 				_push_message(n_step,true, _mp::_coffee::CONST_S_UTF8_MSG_FW_UPDATE_RECOVERING_SYSTEM_PARAMETERS);
@@ -2339,7 +2361,7 @@ bool cupdater::_updates_sub_thread_change_interface_after_update(int& n_step, co
 			continue;
 		}
 
-		if (!sh.io_load_basic_sys_parameter(ptr_dev).first) {
+		if (!sh.io_load_basic_sys_parameter_after_update(ptr_dev).first) {//change_interface_after_update
 			s_msg_error = "ERROR - loading the updated lpu23x info.";
 			continue;
 		}
@@ -2394,7 +2416,7 @@ bool cupdater::_updates_sub_thread_set_iso_mode_after_update(int& n_step, const 
 			continue;
 		}
 
-		if (!sh.io_load_basic_sys_parameter(ptr_dev).first) {
+		if (!sh.io_load_basic_sys_parameter_after_update(ptr_dev).first) {//set_iso_mode_after_update
 			s_msg_error = "ERROR - loading the updated lpu23x info.";
 			continue;
 		}

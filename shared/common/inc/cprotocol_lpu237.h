@@ -200,6 +200,8 @@ public:
 
 	void reset()
 	{
+		memset(&m_sysinfo_std_by_hyper_speed, 0, sizeof(m_sysinfo_std_by_hyper_speed));
+
 		m_dw_scr_transaction_counter = 0;
 
 		clear_transaction();
@@ -557,6 +559,33 @@ public:
 
 	typedef	_mp::cversion<unsigned char>	type_version;
 		
+public:
+	cprotocol_lpu237& set_name_of_hyper_member(const cprotocol_lpu237::type_name& v_name)
+	{
+		memset(m_sysinfo_std_by_hyper_speed.sName, ' ', sizeof(SYSTEM_SIZE_NAME));
+		size_t n = v_name.size() > SYSTEM_SIZE_NAME ? SYSTEM_SIZE_NAME : v_name.size();
+		if (n > 0) {
+			memcpy(m_sysinfo_std_by_hyper_speed.sName, &v_name[0], n);
+		}
+		return *this;
+	}
+	cprotocol_lpu237& set_version_of_hyper_member(const cprotocol_lpu237::type_version& ver)
+	{
+		m_sysinfo_std_by_hyper_speed.sSysVer[0] = ver.get_major();
+		m_sysinfo_std_by_hyper_speed.sSysVer[1] = ver.get_minor();
+		m_sysinfo_std_by_hyper_speed.sSysVer[2] = ver.get_fix();
+		m_sysinfo_std_by_hyper_speed.sSysVer[3] = ver.get_build();
+		return *this;
+	}
+	cprotocol_lpu237& set_version_structure_of_hyper_member(const cprotocol_lpu237::type_version& ver)
+	{
+		m_sysinfo_std_by_hyper_speed.sStrucVer[0] = ver.get_major();
+		m_sysinfo_std_by_hyper_speed.sStrucVer[1] = ver.get_minor();
+		m_sysinfo_std_by_hyper_speed.sStrucVer[2] = ver.get_fix();
+		m_sysinfo_std_by_hyper_speed.sStrucVer[3] = ver.get_build();
+		return *this;
+	}
+
 private:
 	//setter
 	void _set_manufacture(const type_manufacturer manufacture) { m_manufacture = manufacture; }
@@ -1512,6 +1541,24 @@ public:
 	}
 
 	//getter
+	bool get_parameters(SYSINFO_STD & out_sysinfo_std)
+	{
+		bool b_result(false);
+
+		do {
+			memset(&out_sysinfo_std, 0, sizeof(out_sysinfo_std));
+			if (m_v_name.empty()) {
+				continue; //error
+			}
+
+
+
+			//
+			b_result = true;
+		} while (false);
+		return b_result;
+	}
+
 	cprotocol_lpu237::type_name get_name() const
 	{
 		cprotocol_lpu237::type_name v_name(m_v_name);
@@ -2410,6 +2457,68 @@ public:
 		return b_result;
 	}
 
+	bool generate_set_parameters_by_hyper_speed()
+	{
+		bool b_result(false);
+
+		do {
+			if (m_v_name.empty()) {
+				continue;
+			}
+			if (m_version.empty()) {
+				continue;
+			}
+
+			//
+			cfun_lpu237 tools(m_v_name, m_version);
+
+			if (!generate_enter_config_mode())
+				continue;
+
+			//out report size 64 bytes 에서 header 3 bytes 빼면 61 bytes
+			//sData field 에서 4 bytes offset, 4 bytes size 빼면, 사용 가능한 순수 data field size 는 53 bytes 임
+			// 953 = 53 * 17 + 52
+			uint32_t dw_offset(0), dw_remainder((uint32_t)sizeof(SYSINFO_STD));// 953 byets
+			std::vector<unsigned char> v_tx(64 - 3 - sizeof(uint32_t) * 2, 0);
+			const UINT32 dw_MAX_SET_SIZE(v_tx.size());
+			unsigned char* p_src = (unsigned char*) &m_sysinfo_std_by_hyper_speed;
+			
+			b_result = true;
+			// SYSINFO 구조체를 MAX_SET_SIZE 단위로 나누어 읽기
+			// SYSINFO_STD 가 아닌 더작은 SYSINFO 도 SYSINFO_STD 크기 만큼 write 해도 문제가 없다.
+			// system parameters 를 저장하기 위해 1 sector(4KBytes) 가 항상 할당 되어 있어서 .......
+			while (dw_remainder > 0) {
+				UINT32 dw_tx_size = dw_remainder > dw_MAX_SET_SIZE ? dw_MAX_SET_SIZE : dw_remainder;
+				v_tx.assign(v_tx.size(), 0);
+				memcpy(&v_tx[0], &(p_src[dw_offset]), dw_tx_size);
+
+				b_result = _generate_config_set(dw_offset, dw_tx_size, &v_tx[0], __func__);
+				if (!b_result) {
+					break; // exit for
+				}
+
+				//_generate_config_set() 에서 m_deque_generated_tx 도 push 함.
+				dw_offset += dw_tx_size;
+				dw_remainder -= dw_tx_size;
+			}//end while
+
+			if (!b_result) {
+				continue;
+			}
+
+			b_result = false;
+			//
+			if (!generate_apply_config_mode())
+				continue;
+			if (!generate_leave_config_mode())
+				continue;
+			//
+			b_result = true;
+			m_set_change_parameter.clear();
+		} while (false);
+		return b_result;
+	}
+
 	bool is_success_rx(_mp::type_v_buffer& out_v_response,bool b_remove = true)
 	{
 		bool b_result(false);
@@ -2993,8 +3102,9 @@ public:
 
 	/**
 	* @brief set parameters with the response of generate_get_parameters_by_hyper_speed()
+	* @param if p_out_sysinfo_std is null, the loaded parameters save to this instance,
 	*/
-	bool set_parameters_from_rx_by_hyper_speed()
+	bool set_parameters_from_rx_by_hyper_speed(PSYSINFO_STD p_out_sysinfo_std = nullptr)
 	{
 		bool b_result(false), b_more(true);
 		_mp::type_v_buffer v_response, v_rsp;
@@ -3065,6 +3175,12 @@ public:
 			}
 
 			b_result = true;
+			if (p_out_sysinfo_std != nullptr) {
+				memcpy(p_out_sysinfo_std, (unsigned char*)p_sysinfo_std, sizeof(SYSINFO_STD));
+				continue;
+			}
+
+			memcpy((unsigned char*)&m_sysinfo_std_by_hyper_speed, (unsigned char*)p_sysinfo_std, sizeof(SYSINFO_STD));
 			//
 			_set_blanks(p_sysinfo_std);
 			_set_version_structure(p_sysinfo_std);
@@ -8796,6 +8912,9 @@ private:
 		return n_new;
 	}
 private:
+	//
+	SYSINFO_STD m_sysinfo_std_by_hyper_speed; // set_parameters_from_rx_by_hyper_speed() 의 설정됨. for fast recovering.
+
 	uint32_t m_dw_scr_transaction_counter;
 	_type_deque_generated_tx m_deque_generated_tx;
 
@@ -8870,8 +8989,6 @@ private:
 	type_tag m_v_ibutton_remove;
 	type_tag m_v_prefix_ibutton_remove;
 	type_tag m_v_postfix_ibutton_remove;
-	
-
 
 	//rs232
 	type_tag m_v_prefix_uart;

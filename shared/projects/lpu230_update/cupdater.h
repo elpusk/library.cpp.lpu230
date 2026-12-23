@@ -18,6 +18,8 @@
 #include <mp_clog.h>
 
 #include <chid_bridge.h>
+#include <lpu230/info_sys.h>
+
 #include "HidBootManager.h"
 
 class cupdater {
@@ -145,7 +147,7 @@ private:
 
 	void _updates_thread_function();//thread main
 
-	bool _updates_sub_thread_backup_system_param(int &n_step);
+	bool _updates_sub_thread_backup_system_param(int &n_step, PSYSINFO_STD p_out_sysinfo_std = nullptr);
 	bool _updates_sub_thread_run_bootloader(int& n_step);
 
 	/**

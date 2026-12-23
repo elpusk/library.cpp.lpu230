@@ -43,13 +43,25 @@ int cshare::calculate_update_step(int n_the_number_of_erase_sector /*= -1*/)
 
 			// system parameter 저장을 위한 step 개수를 더함.
 			m_target_protocol_lpu237.clear_transaction();
-			m_target_protocol_lpu237.generate_get_parameters_by_hyper_speed();
+			
+			if (m_b_hyper_mode) {
+				m_target_protocol_lpu237.generate_get_parameters_by_hyper_speed();
+			}
+			else {
+				m_target_protocol_lpu237.generate_get_parameters();
+			}
 			n_step += (int)m_target_protocol_lpu237.get_generated_the_number_of_tx();
 			m_target_protocol_lpu237.clear_transaction();
 
 			// system parameter 복원을 위한 step 개수를 더함.
 			m_target_protocol_lpu237.set_all_parameter_to_changed();
-			m_target_protocol_lpu237.generate_set_parameters(); // apply 포함됨.
+
+			if (m_b_hyper_mode) {
+				m_target_protocol_lpu237.generate_set_parameters_by_hyper_speed(); // apply 포함됨.
+			}
+			else {
+				m_target_protocol_lpu237.generate_set_parameters(); // apply 포함됨.
+			}
 			n_step += (int)m_target_protocol_lpu237.get_generated_the_number_of_tx();
 			m_target_protocol_lpu237.clear_transaction();
 
@@ -121,6 +133,8 @@ _mp::clibhid_dev_info cshare::get_plugin_device_info_after_update() const
 
 void cshare::_ini()
 {
+	m_b_hyper_mode = true;
+
 	m_b_display = true;
 	m_b_is_possible_exit = true;
 
@@ -334,6 +348,17 @@ cshare& cshare::set_plugin_device_info_after_update(const _mp::clibhid_dev_info&
 	return *this;
 }
 
+cshare& cshare::set_hyper_mode(bool b_hyper)
+{
+	m_b_hyper_mode = b_hyper;
+	return *this;
+}
+
+bool cshare::is_hyper_mode() const
+{
+	return m_b_hyper_mode;
+}
+
 bool cshare::get_display_ui() const
 {
 	return m_b_display;
@@ -396,7 +421,10 @@ _mp::type_pair_bool_result_bool_complete cshare::io_save_all_variable_sys_parame
 	return std::make_pair(b_result, b_complete);
 }
 
-_mp::type_pair_bool_result_bool_complete cshare::io_save_all_variable_sys_parameter_by_hyper(bool b_first)
+_mp::type_pair_bool_result_bool_complete cshare::io_save_all_variable_sys_parameter_by_hyper(
+	bool b_first
+	, PSYSINFO_STD p_out_sysinfo_std /*= nullptr*/
+)
 {
 	bool b_result(false);
 	bool b_complete(true);
@@ -436,7 +464,7 @@ _mp::type_pair_bool_result_bool_complete cshare::io_save_all_variable_sys_parame
 
 	if (n_remainder_transaction <= 0) {
 		if (b_result) {
-			b_result = m_target_protocol_lpu237.set_parameters_from_rx_by_hyper_speed();
+			b_result = m_target_protocol_lpu237.set_parameters_from_rx_by_hyper_speed(p_out_sysinfo_std);
 		}
 		m_target_protocol_lpu237.clear_transaction();
 	}
@@ -448,7 +476,7 @@ _mp::type_pair_bool_result_bool_complete cshare::io_save_all_variable_sys_parame
 	return std::make_pair(b_result, b_complete);
 }
 
-std::pair<bool, std::string> cshare::io_load_basic_sys_parameter(_mp::clibhid_dev::type_ptr& ptr_recoverd_dev)
+std::pair<bool, std::string> cshare::io_load_basic_sys_parameter_after_update(_mp::clibhid_dev::type_ptr& ptr_recoverd_dev)
 {
 	bool b_result(false);
 	bool b_complete(false);
@@ -509,6 +537,80 @@ std::pair<bool, std::string> cshare::io_load_basic_sys_parameter(_mp::clibhid_de
 	}
 
 	return std::make_pair(b_result,s_error);
+}
+
+std::pair<bool, std::string> cshare::io_load_basic_sys_parameter_after_update_by_hyper(_mp::clibhid_dev::type_ptr& ptr_recoverd_dev)
+{
+	bool b_result(false);
+	bool b_complete(false);
+	std::string s_error;
+
+	if (!ptr_recoverd_dev) {
+		s_error = "dev ptr null";
+		return std::make_pair(b_result, s_error);
+	}
+	//
+	m_target_protocol_lpu237.clear_transaction();
+	m_target_protocol_lpu237.generate_get_system_information_with_name();
+
+	_mp::type_v_buffer v_tx;
+	_mp::type_v_buffer v_rx;
+	size_t n_remainder_transaction(0);
+
+	b_result = true;
+
+	do {
+		n_remainder_transaction = m_target_protocol_lpu237.get_tx_transaction(v_tx);
+		if (v_tx.size() == 0) {
+			b_complete = true;
+			continue;
+		}
+		//
+		if (!cshare::get_instance().io_write_read_sync(ptr_recoverd_dev, v_tx, v_rx)) {
+			b_result = false;
+			_mp::cstring::format(s_error, "TX : v_tx[0],v_tx[1] = 0x%02X,0x%02X", v_tx[0], v_tx[1]);
+			break;
+		}
+
+		//waits the complete of tx.
+		if (!m_target_protocol_lpu237.set_rx_transaction(v_rx)) {
+			b_result = false;
+			_mp::cstring::format(s_error, "SET RX : v_tx[0],v_tx[1] = 0x%02X,0x%02X", v_tx[0], v_tx[1]);
+			break;
+		}
+		if (!m_target_protocol_lpu237.set_from_rx()) {
+			b_result = false;
+			if (v_rx.empty()) {
+				_mp::cstring::format(s_error, "RX : (v_tx[0],v_tx[1]) = (0x%02X,0x%02X)", v_tx[0], v_tx[1]);
+			}
+			else if (v_rx.size() == 1) {
+				_mp::cstring::format(s_error, "RX : (v_tx[0],v_tx[1],v_rx[0]) = (0x%02X,0x%02X,0x%02X)", v_tx[0], v_tx[1], v_rx[0]);
+			}
+			else {
+				_mp::cstring::format(s_error, "RX : (v_tx[0],v_tx[1],v_rx[0],v_rx[1]) = (0x%02X,0x%02X,0x%02X,0x%02X)", v_tx[0], v_tx[1], v_rx[0], v_rx[1]);
+			}
+
+			break;
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+	} while (!b_complete);
+
+	if (n_remainder_transaction <= 0) {
+		if (b_result) {
+			// load 된 parameter(name,sys ver, strcut ver) 를 
+			// m_target_protocol_lpu237.m_sysinfo_std_by_hyper_speed 에 적용한다.
+			auto v_name = m_target_protocol_lpu237.get_name();// 새로 update 된 fw 의 정보
+			auto ver_sys = m_target_protocol_lpu237.get_system_version();// 새로 update 된 fw 의 정보
+			auto ver_strcut = m_target_protocol_lpu237.get_structure_version();// 새로 update 된 fw 의 정보
+
+			m_target_protocol_lpu237.set_name_of_hyper_member(v_name);
+			m_target_protocol_lpu237.set_version_of_hyper_member(ver_sys);
+			m_target_protocol_lpu237.set_version_structure_of_hyper_member(ver_strcut);
+		}
+		m_target_protocol_lpu237.clear_transaction();
+	}
+
+	return std::make_pair(b_result, s_error);
 }
 
 bool cshare::io_set_interface(_mp::clibhid_dev::type_ptr& ptr_recoverd_dev)
@@ -636,6 +738,73 @@ _mp::type_pair_bool_result_bool_complete cshare::io_recover_all_variable_sys_par
 		m_target_protocol_lpu237.set_all_parameter_to_changed();
 		if (!m_target_protocol_lpu237.generate_set_parameters()) {
 			s_out_error = "generate_set_parameters";
+			return std::make_pair(b_result, b_complete);
+		}
+	}
+
+	_mp::type_v_buffer v_tx;
+	_mp::type_v_buffer v_rx;
+	size_t n_remainder_transaction(0);
+
+	do {
+		b_result = true;
+
+		n_remainder_transaction = m_target_protocol_lpu237.get_tx_transaction(v_tx);
+		if (v_tx.size() == 0)
+			continue;
+		//
+		if (!cshare::get_instance().io_write_read_sync(ptr_recoverd_dev, v_tx, v_rx)) {
+			b_result = false;
+			_mp::cstring::format(s_out_error, "TX : v_tx[0],v_tx[1] = 0x%02X,0x%02X", v_tx[0], v_tx[1]);
+			break;
+		}
+
+		//waits the complete of tx.
+		if (!m_target_protocol_lpu237.set_rx_transaction(v_rx)) {
+			b_result = false;
+			_mp::cstring::format(s_out_error, "SET RX : v_tx[0],v_tx[1] = 0x%02X,0x%02X", v_tx[0], v_tx[1]);
+			break;
+		}
+		if (!m_target_protocol_lpu237.is_success_rx()) {
+			b_result = false;
+			_mp::cstring::format(s_out_error, "RX : v_tx[0],v_tx[1] = 0x%02X,0x%02X", v_tx[0], v_tx[1]);
+			break;
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+	} while (false);
+
+	if (n_remainder_transaction <= 0) {
+		m_target_protocol_lpu237.clear_transaction();
+	}
+
+	if (b_result && n_remainder_transaction > 0) {
+		b_complete = false;
+	}
+	return std::make_pair(b_result, b_complete);
+}
+
+
+_mp::type_pair_bool_result_bool_complete cshare::io_recover_all_variable_sys_parameter_by_hyper(
+	bool b_first
+	, _mp::clibhid_dev::type_ptr& ptr_recoverd_dev
+	, std::string& s_out_error
+)
+{
+	bool b_result(false);
+	bool b_complete(true);
+
+	s_out_error.clear();
+
+	if (!ptr_recoverd_dev) {
+		s_out_error = "dev ptr null";
+		return std::make_pair(b_result, b_complete);
+	}
+	//
+	if (b_first) {
+		m_target_protocol_lpu237.clear_transaction();
+		m_target_protocol_lpu237.set_all_parameter_to_changed();
+		if (!m_target_protocol_lpu237.generate_set_parameters_by_hyper_speed()) {
+			s_out_error = "generate_set_parameters_by_hyper_speed";
 			return std::make_pair(b_result, b_complete);
 		}
 	}
