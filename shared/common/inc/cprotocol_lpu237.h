@@ -730,7 +730,8 @@ private:
 		//////////
 		gt_get_ibutton_remove,//
 		gt_get_prefix_ibutton_remove, gt_get_postfix_ibutton_remove,//
-		gt_get_version_structure //
+		gt_get_version_structure, //
+		gt_get_config // for hyper speed reading
 	};
 
 	typedef	std::deque< _generated_tx_type >		_type_deque_generated_tx;
@@ -2107,8 +2108,6 @@ public:
 				continue;
 			}
 
-			cfun_lpu237 tools(m_v_name, m_version);
-
 			if (!generate_enter_config_mode())//must be first
 				continue;
 
@@ -2131,6 +2130,8 @@ public:
 					break; // exit for
 				}
 
+				m_deque_generated_tx.push_back(gt_get_config);
+				
 				dw_offset += dw_read_size;
 				dw_remainder -= dw_read_size;
 			}//end while
@@ -2139,66 +2140,7 @@ public:
 				continue;
 			}
 
-			m_deque_generated_tx.push_back(gt_get_global_prepostfix_send_condition);
-			m_deque_generated_tx.push_back(gt_support_mmd1000);
-			m_deque_generated_tx.push_back(gt_get_interface);
-			m_deque_generated_tx.push_back(gt_get_language);
-			m_deque_generated_tx.push_back(gt_get_buzzer_frequency);
-			m_deque_generated_tx.push_back(gt_get_boot_run_time);
-			m_deque_generated_tx.push_back(gt_get_blanks);
-			m_deque_generated_tx.push_back(gt_get_orders);
-
-			//
-			if (tools.is_support_ibutton_in_kb_interface_prepost_tag()) {
-				m_deque_generated_tx.push_back(gt_get_prefix_ibutton);
-				m_deque_generated_tx.push_back(gt_get_postfix_ibutton);
-			}
-			if (tools.is_support_uart_prepostfix()) {
-				m_deque_generated_tx.push_back(gt_get_prefix_uart);
-				m_deque_generated_tx.push_back(gt_get_postfix_uart);
-			}
-
-			bool b_combination(false);
-			if (tools.is_support_msr_combination()) {
-				b_combination = true;
-			}
-
-			for (auto track : v_track) {
-				m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_enable_iso1 + track));
-				m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_direction1 + track));
-
-				if (b_combination) {
-					m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_combination1 + track));
-
-					for (int j = 0; j < 3; j++) {
-						m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_msr_max_size10 + track*v_track.size()+j));
-						m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_msr_bit_size10 + track * v_track.size() + j));
-						m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_msr_data_mask10 + track * v_track.size() + j));
-						m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_msr_use_parity10 + track * v_track.size() + j));
-						m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_msr_parity_type10 + track * v_track.size() + j));
-						m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_msr_stxl10 + track * v_track.size() + j));
-						m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_msr_etxl10 + track * v_track.size() + j));
-						m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_msr_use_error_correct10 + track * v_track.size() + j));
-						m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_msr_ecm_type10 + track * v_track.size() + j));
-						m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_msr_add_value10 + track * v_track.size() + j));
-						m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_private_prefix10 + track * v_track.size() + j));
-						m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_private_postfix10 + track * v_track.size() + j));
-					}//end for
-				}
-				else {
-					m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_private_prefix10 + track));
-					m_deque_generated_tx.push_back((cprotocol_lpu237::_generated_tx_type)(gt_get_private_postfix10 + track));
-				}
-			}//end for
-
-			m_deque_generated_tx.push_back(gt_get_global_prefix);
-			m_deque_generated_tx.push_back(gt_get_global_postfix);
-
-			if (tools.is_support_ibutton_in_kb_interface_remove_prepost_tag()) {
-				m_deque_generated_tx.push_back(gt_get_ibutton_remove);
-				m_deque_generated_tx.push_back(gt_get_prefix_ibutton_remove);
-				m_deque_generated_tx.push_back(gt_get_postfix_ibutton_remove);
-			}
+			cfun_lpu237 tools(m_v_name, m_version);
 
 			b_result = false;
 
@@ -3058,7 +3000,24 @@ public:
 		_mp::type_v_buffer v_response, v_rsp;
 
 		do {
-			
+			if (m_deque_generated_tx.empty()) {
+				continue; //the end of request
+			}
+
+			_generated_tx_type tx_type(m_deque_generated_tx.front());
+			if (tx_type != gt_get_config) {
+				if (!set_from_rx()) {
+					break;// error
+				}
+
+				if (size_rx_transaction() == 0) {
+					b_more = false; // the end of partial packets
+				}
+				continue;//process the next response 
+			}
+
+			// the response of gt_get_config
+			m_deque_generated_tx.pop_front();
 			v_rsp.clear();
 			if (!is_success_rx(v_rsp, true)) {
 				if (size_rx_transaction() != 0) {

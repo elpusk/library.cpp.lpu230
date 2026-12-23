@@ -43,7 +43,7 @@ int cshare::calculate_update_step(int n_the_number_of_erase_sector /*= -1*/)
 
 			// system parameter 저장을 위한 step 개수를 더함.
 			m_target_protocol_lpu237.clear_transaction();
-			m_target_protocol_lpu237.generate_get_parameters();
+			m_target_protocol_lpu237.generate_get_parameters_by_hyper_speed();
 			n_step += (int)m_target_protocol_lpu237.get_generated_the_number_of_tx();
 			m_target_protocol_lpu237.clear_transaction();
 
