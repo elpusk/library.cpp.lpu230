@@ -2224,7 +2224,7 @@ std::pair<bool, _mp::clibhid_dev_info> cupdater::_updates_sub_thread_wait_plugin
 			dev_plug_in = *it_in;
 			b_wait = false;
 			b_result = true; // lpu238 plug in 검출.
-			std::this_thread::sleep_for(std::chrono::milliseconds(000));// lpu238 가 plug in 된 후, 바로 통신 시도 하면, 통신 실패할 가능성이 있어서, 3초 정도 기다림.
+			std::this_thread::sleep_for(std::chrono::milliseconds(1000));// lpu238 가 plug in 된 후, 바로 통신 시도 하면, 통신 실패할 가능성이 있어서, 3초 정도 기다림.
 			continue;
 		}
 
