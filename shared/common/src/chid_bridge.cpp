@@ -1,5 +1,3 @@
-#pragma once
-
 #include <chid_bridge.h>
 #include <cdev_lib.h>
 

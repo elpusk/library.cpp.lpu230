@@ -67,7 +67,7 @@ public:
 
 			int n_offset = 0;
 
-            while(ps_name[n_offset] !=NULL && ps_name[n_offset] !=' ' && n_name > 0) {
+            while(ps_name[n_offset] !=0 && ps_name[n_offset] !=' ' && n_name > 0) {
                 m_s_name.push_back(static_cast<wchar_t>(ps_name[n_offset]));
                 ++n_offset;
                 n_name--;

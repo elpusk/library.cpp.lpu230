@@ -3,7 +3,7 @@
 
 /*
 #ifndef	offsetof
-#define offsetof(s, m)   (UINT32)&(((s *)0)->m)
+#define offsetof(s, m)   (uint32_t)&(((s *)0)->m)
 #endif
 */
 //the size of structure member

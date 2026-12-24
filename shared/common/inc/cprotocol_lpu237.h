@@ -2166,12 +2166,12 @@ public:
 			/////////////////////////////////////////////////////////////////////
 
 			uint32_t dw_offset(0), dw_remainder((uint32_t)sizeof(SYSINFO_STD));// 953 byets
-			const UINT32 dw_MAX_GET_SIZE(220-3);
+			const uint32_t dw_MAX_GET_SIZE(220-3);
 
 			b_result = true;
 			// SYSINFO 구조체를 MAX_GET_SIZE 단위로 나누어 읽기
 			while (dw_remainder > 0) {
-				UINT32 dw_read_size = dw_remainder > dw_MAX_GET_SIZE ? dw_MAX_GET_SIZE : dw_remainder;
+				uint32_t dw_read_size = dw_remainder > dw_MAX_GET_SIZE ? dw_MAX_GET_SIZE : dw_remainder;
 				b_result = _generate_config_get(dw_offset, dw_read_size, __func__);
 				if(!b_result){
 					break; // exit for
@@ -2480,7 +2480,7 @@ public:
 			// 953 = 53 * 17 + 52
 			uint32_t dw_offset(0), dw_remainder((uint32_t)sizeof(SYSINFO_STD));// 953 byets
 			std::vector<unsigned char> v_tx(64 - 3 - sizeof(uint32_t) * 2, 0);
-			const UINT32 dw_MAX_SET_SIZE(v_tx.size());
+			const uint32_t dw_MAX_SET_SIZE(v_tx.size());
 			unsigned char* p_src = (unsigned char*) &m_sysinfo_std_by_hyper_speed;
 			
 			b_result = true;
@@ -2488,7 +2488,7 @@ public:
 			// SYSINFO_STD 가 아닌 더작은 SYSINFO 도 SYSINFO_STD 크기 만큼 write 해도 문제가 없다.
 			// system parameters 를 저장하기 위해 1 sector(4KBytes) 가 항상 할당 되어 있어서 .......
 			while (dw_remainder > 0) {
-				UINT32 dw_tx_size = dw_remainder > dw_MAX_SET_SIZE ? dw_MAX_SET_SIZE : dw_remainder;
+				uint32_t dw_tx_size = dw_remainder > dw_MAX_SET_SIZE ? dw_MAX_SET_SIZE : dw_remainder;
 				v_tx.assign(v_tx.size(), 0);
 				memcpy(&v_tx[0], &(p_src[dw_offset]), dw_tx_size);
 

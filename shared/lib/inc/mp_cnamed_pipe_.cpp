@@ -2,6 +2,10 @@
 #include <boost/uuid/uuid_generators.hpp>
 #include <boost/uuid/uuid_io.hpp>
 #include <boost/interprocess/permissions.hpp>
+#include <boost/interprocess/shared_memory_object.hpp>
+#include <boost/interprocess/mapped_region.hpp>
+#include <cstdint>
+#include <iostream>
 
 #include <mp_cnamed_pipe_.h>
 #include <mp_cstring.h>
@@ -36,6 +40,53 @@ PSECURITY_ATTRIBUTES _create_sa_from_sddl() {
 	return pSecAttr;
 }
 #endif
+
+/**
+* @brief check OS bit. this is dregon code
+* @return 0 : unknown bit, 32 : 32 bit system, 64 : 64 bit system
+*/
+int _detect_queue_arch_bit(const char* queue_name, uint64_t expected_max_num, uint64_t expected_max_size) {
+
+	int n_os_bit(0);
+	do {
+		try {
+			// message_queue가 내부적으로 생성한 공유 메모리를 읽기 전용으로 오픈
+			boost::interprocess::shared_memory_object shm(boost::interprocess::open_only, queue_name, boost::interprocess::read_only);
+
+			// mq_hdr_t 앞부분 24바이트만 매핑
+			boost::interprocess::mapped_region region(shm, boost::interprocess::read_only, 0, 24);
+			const auto* words = static_cast<const uint32_t*>(region.get_address());
+
+			// words[0] = offset 0..3
+			// words[1] = offset 4..7
+			// words[2] = offset 8..11
+			// words[3] = offset 12..15
+
+			// 유효한 큐라면 첫 4바이트(mp_index 오프셋)는 절대 0이 아님
+			if (words[0] == 0) {
+				continue;
+			}
+
+			// 64비트: words[0..1]이 mp_index(64bit), words[2..3]이 m_max_num_msg(64bit)
+			// 큐 크기와 최대 메시지 수가 4GB 미만이라면 상위 32비트(words[1], words[3])는 반드시 0
+			if (words[1] == 0 && words[3] == 0 && words[2] > 0) {
+				n_os_bit = 64;
+				continue;
+			}
+
+			// 32비트: words[0]이 mp_index, words[1]이 m_max_num_msg(>0), words[2]가 m_max_msg_size(>0)
+			if (words[1] > 0 && words[2] > 0) {
+				n_os_bit = 32;
+			}
+		}
+		catch (const boost::interprocess::interprocess_exception&) {
+			// 큐가 아직 생성되지 않았거나 접근 권한이 없는 경우
+		}
+	} while (false);
+
+	return n_os_bit;
+}
+
 
 // need link. boost_thread.lib, boost_system.lib
 namespace _mp {
@@ -116,10 +167,42 @@ namespace _mp {
 
 			}
 			else {
+#ifdef _WIN32
+				// win 의 경우에는 32, 64 bit 버전이 있어서,
+				// 32 bits 서버가 생성한 named pipe 에 64 bits 클라이언트 접속 금지
+				// 64 bits 서버가 생성한 named pipe 에 32 bits 클라이언트 접속 금지
+				// 를 위해 open 전, checkk 필요.
+				// 리눅스는 64비트만 있으므로 check 불요.
+				int n_os_bits = _detect_queue_arch_bit(
+					m_s_name.c_str()
+					, cnamed_pipe::_max_number_of_message
+					, cnamed_pipe::_max_size_of_one_message_unit_byte
+				);
+
+				if (sizeof(size_t) == 4 && n_os_bits == 32) {
+					// 현재 실행 파일은 32 bits & created named pipe 는 32 bit
+					m_ptr_mq = std::make_shared<boost::interprocess::message_queue>(
+						boost::interprocess::open_only,
+						m_s_name.c_str()
+					);
+				}
+				else if (sizeof(size_t) == 8 && n_os_bits == 64) {
+					// 현재 실행 파일은 64 bits & created named pipe 는 64 bit
+					m_ptr_mq = std::make_shared<boost::interprocess::message_queue>(
+						boost::interprocess::open_only,
+						m_s_name.c_str()
+					);
+				}
+				else {
+					m_ptr_mq.reset(); // ini error
+				}
+#else
 				m_ptr_mq = std::make_shared<boost::interprocess::message_queue>(
 					boost::interprocess::open_only,
 					m_s_name.c_str()
 				);
+
+#endif //_WIN32
 			}
 		}
 		catch (boost::interprocess::interprocess_exception& ex) {
