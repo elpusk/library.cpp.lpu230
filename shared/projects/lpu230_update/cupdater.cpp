@@ -14,6 +14,8 @@
 #include <mp_cwait.h>
 #include <mp_coffee_path.h>
 #include <mp_coffee_pipe.h>
+#include <mp_cstring.h>
+
 #include <hid/mp_clibhid.h>
 #include <cprotocol_lpu237.h>
 
@@ -2204,6 +2206,7 @@ std::pair<bool, _mp::clibhid_dev_info> cupdater::_updates_sub_thread_wait_plugin
 	int n_total_timeout_unit = 30;
 	_mp::clibhid& mlibhid(_mp::clibhid::get_instance());
 	_mp::clibhid_dev_info::type_set::iterator it_in;
+	bool b_detect_is_lpu237(true);
 
 	_push_message(n_step,true, "waits plugin lpu23x.");
 
@@ -2216,7 +2219,7 @@ std::pair<bool, _mp::clibhid_dev_info> cupdater::_updates_sub_thread_wait_plugin
 			dev_plug_in = *it_in;
 			b_wait = false;
 			b_result = true; // lpu237 plug in 검출.
-			std::this_thread::sleep_for(std::chrono::milliseconds(1000));// lpu237 가 plug in 된 후, 바로 통신 시도 하면, 통신 실패할 가능성이 있어서, 3초 정도 기다림.
+			
 			continue;
 		}
 		it_in = _mp::clibhid_dev_info::find(set_i, _mp::_elpusk::const_usb_vid, _mp::_elpusk::_lpu238::const_usb_pid);
@@ -2224,7 +2227,7 @@ std::pair<bool, _mp::clibhid_dev_info> cupdater::_updates_sub_thread_wait_plugin
 			dev_plug_in = *it_in;
 			b_wait = false;
 			b_result = true; // lpu238 plug in 검출.
-			std::this_thread::sleep_for(std::chrono::milliseconds(1000));// lpu238 가 plug in 된 후, 바로 통신 시도 하면, 통신 실패할 가능성이 있어서, 3초 정도 기다림.
+			b_detect_is_lpu237 = false;
 			continue;
 		}
 
@@ -2240,11 +2243,27 @@ std::pair<bool, _mp::clibhid_dev_info> cupdater::_updates_sub_thread_wait_plugin
 
 	} while (b_wait);
 
+	std::string s_msg(_mp::_coffee::CONST_S_UTF8_MSG_FW_UPDATE_DETECTED_PLUGIN_LPU23X_DOT);
 	if (!b_result) {
-		_push_message(n_step,false, _mp::_coffee::CONST_S_UTF8_MSG_FW_UPDATE_DETECTED_PLUGIN_LPU23X_DOT);
+		_push_message(n_step,false, s_msg);
 	}
 	else {
-		_push_message(n_step,true, _mp::_coffee::CONST_S_UTF8_MSG_FW_UPDATE_DETECTED_PLUGIN_LPU23X_DOT);
+		// 새로 연결된 장비 사용 금지를 서버에 요청.
+		_request_server_stop_using_device( //called by _request_server_stop_using_all_hidboot()
+			dev_plug_in.get_vendor_id(),
+			dev_plug_in.get_product_id(),
+			dev_plug_in.get_port_id_string(),
+			dev_plug_in.get_path_by_string()
+		);
+		std::this_thread::sleep_for(std::chrono::milliseconds(2000));// 서버에 요청 후 바로 진행하면, 서버가 아직 장비 사용 중지 처리 안 했을 가능성이 있어서, 2초 정도 기다림.
+
+		if (b_detect_is_lpu237) {
+			s_msg += "(lpu237)";
+		}
+		else {
+			s_msg += "(lpu238)";
+		}
+		_push_message(n_step,true, s_msg);
 	}
 	return std::make_pair(b_result, dev_plug_in);
 }
@@ -2272,12 +2291,18 @@ bool cupdater::_updates_sub_thread_recover_system_param(int& n_step, const _mp::
 			continue; // bootloader 에서 시작했으므로 system parameter 를 복구 불요.
 		}
 		
-		std::this_thread::sleep_for(std::chrono::milliseconds(1000)); // 장비 연결 후, 안전성을 위해 잠시 기다림
+		//std::this_thread::sleep_for(std::chrono::milliseconds(1000)); // 장비 연결 후, 안전성을 위해 잠시 기다림
 
 		// create & open clibhid_dev.
+		uint16_t w_vid = dev_info_after_update.get_vendor_id();
+		uint16_t w_pid = dev_info_after_update.get_product_id();
+		int n_inf = dev_info_after_update.get_interface_number();
+
 		_mp::clibhid_dev::type_ptr ptr_dev = std::make_shared<_mp::clibhid_dev>(dev_info_after_update, mlibhid.get_bridge().get());
 		if (!ptr_dev->is_open()) {
-			s_msg_error = "ERROR - open lpu23x for recover system parameters.";
+			std::string s;
+			_mp::cstring::format(s, "(vid.pid.inf)=(0x%04x.0x%04x.%d)",w_vid,w_pid,n_inf);
+			s_msg_error = "ERROR - open lpu23x for recover system parameters." + s;
 			continue;
 		}
 
@@ -2289,9 +2314,12 @@ bool cupdater::_updates_sub_thread_recover_system_param(int& n_step, const _mp::
 			std::tie(b_result, s_error) = sh.io_load_basic_sys_parameter_after_update(ptr_dev);//recover_system_param
 		}
 		if (!b_result){
+			std::string s;
+			_mp::cstring::format(s, "(vid.pid.inf)=(0x%04x.0x%04x.%d)", w_vid, w_pid, n_inf);
 			s_msg_error = "ERROR - loading the updated lpu23x info.(";
 			s_msg_error += s_error;
 			s_msg_error += ")";
+			s_msg_error += s;
 			continue;
 		}
 		bool b_first(true);

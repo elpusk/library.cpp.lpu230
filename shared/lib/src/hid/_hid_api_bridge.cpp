@@ -586,6 +586,12 @@ int _hid_api_bridge::api_open_path(const char* path)
                 std::filesystem::path ps(path);
                 m_p_clog->log_fmt(L"[E] %ls : hid_open_path() return null(%ls).\n", __WFUNCTION__, ps.wstring().c_str());
                 m_p_clog->trace(L"[E] %ls : hid_open_path() return null(%ls).\n", __WFUNCTION__, ps.wstring().c_str());
+
+                const wchar_t* ps_error = hid_error(NULL);
+                if (ps_error) {
+                    m_p_clog->log_fmt(L"[E] error reason : %ls\n", ps_error);
+                    m_p_clog->trace(L"[E] error reason : %ls\n", ps_error);
+                }
             }
             continue;
         }

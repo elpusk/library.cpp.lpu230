@@ -197,7 +197,30 @@ cshare& cshare::set_start_from_bootloader(bool b_start_from_bootloader)
 
 cshare& cshare::set_executed_server_stop_use_target_dev(bool b_executed, int n_vid, int n_pid,const std::wstring &s_pis)
 {
-	m_v_tuple_executed_server_stop_use_target_dev.push_back(std::make_tuple(b_executed, n_vid, n_pid, s_pis));
+	bool b_already_exist(false);
+
+	// 같은 값을 배제하고 push back
+	for (auto v : m_v_tuple_executed_server_stop_use_target_dev) {
+		if (std::get<0>(v) != b_executed) {
+			continue;
+		}
+		if (std::get<1>(v) != n_vid) {
+			continue;
+		}
+		if (std::get<2>(v) != n_pid) {
+			continue;
+		}
+		if (std::get<3>(v).compare(s_pis) != 0) {
+			continue;
+		}
+
+		b_already_exist = true;
+		break;
+	}//end for
+
+	if (!b_already_exist) {
+		m_v_tuple_executed_server_stop_use_target_dev.push_back(std::make_tuple(b_executed, n_vid, n_pid, s_pis));
+	}
 	return *this;
 }
 
