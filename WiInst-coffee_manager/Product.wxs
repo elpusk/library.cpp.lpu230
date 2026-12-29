@@ -166,6 +166,20 @@
 *                               : tg_lpu237_ibutton : 6.6 -> 6.7 : 공용 라이브러리 변경으로 재빌드
 *                               : tg_lpu237_tools : 6.6 -> 6.7 : 공용 라이브러리 변경으로 재빌드
 *
+* 2026.12.29 - package v 2.19.0 : coffee manager 2nd project(v2.19)
+*                               : 264FB84E-4341-4816-AE02-B17217F71AD8
+*                               : PKG : 2.18 -> 2.19
+*                               : elpusk-hid-d : 2.16 -> 2.17 : 버전만 변경하고, 재빌드 및 싸인.
+*                               : coffee_service : 2.6 -> 2.7 : 공용 라이브러리 변경으로 재빌드
+*                               : dev_lib : 1.7->1.8 : 공용 라이브러리 변경으로 재빌드
+*                               : lpu230_update : 2.13 -> 2.14 : lpu237 을 lpu238 또는 그 반대의 경우로 업데이트 후, open 에러 수정. system parameter load & save 처리시간 단축.
+*                               : tg_lpu237_jni : 2.0 -> 2.1 : 공용 라이브러리 변경으로 재빌드
+*                               : tg_lpu237_dll : 6.6 -> 6.7 : 공용 라이브러리 변경으로 재빌드
+*                               : tg_lpu237_fw : 6.6 -> 6.7 : 공용 라이브러리 변경으로 재빌드
+*                               : tg_lpu237_ibutton : 6.6 -> 6.7 : 공용 라이브러리 변경으로 재빌드
+*                               : tg_lpu237_tools : 6.6 -> 6.7 : 공용 라이브러리 변경으로 재빌드
+*
+*
 -->
 
 <!-- 기본적으로 %ProgramFiles%\Pre_DirName_ProductName\Pre_DirName_Manufacturer 형식으로 설치됨.-->
@@ -182,8 +196,8 @@
 <?define Pre_ProductName = "coffee_manager_2nd"?>
 
 <!-- Pre_ProductVersion 값이 변경되면, Pre_ProductCode 는 새로 생성해야함.-->
-<?define Pre_ProductVersion = "2.18.0"?>
-<?define Pre_ProductCode = "95305374-6FF3-46A4-9731-B51120FC3A04"?>
+<?define Pre_ProductVersion = "2.19.0"?>
+<?define Pre_ProductCode = "264FB84E-4341-4816-AE02-B17217F71AD8"?>
 
 <!-- 같은 프로그래은 버전이 달라져도 Pre_ProductUpgradeCode 는 항상 동일해야 함.-->
 <?define Pre_ProductUpgradeCode = "B9BF3037-BD17-4F00-BA59-C5CE301723D6"?>

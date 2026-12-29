@@ -2,8 +2,8 @@
 chcp 65001 > nul
 setlocal EnableExtensions EnableDelayedExpansion
 
-:: tested x86 2.18
-:: tested x64 2.18
+:: tested x86 2.19
+:: tested x64 2.19
 
 :: need admin right 
 net session >nul 2>&1
@@ -14,7 +14,7 @@ if %errorLevel% neq 0 (
 )
 
 :: remove coffee manager 2nd
-echo coffee manager 2nd  Remover V1.1
+echo coffee manager 2nd  Remover V1.2
 
 set "ARCH=%PROCESSOR_ARCHITECTURE%"
 echo initial ARCH: %ARCH%
@@ -108,6 +108,7 @@ call :SUB_REMOVE_PRODUCTCODE_KEY "v2.15.0" "{65AFBBB8-0C66-429F-A66E-6D0880B4481
 call :SUB_REMOVE_PRODUCTCODE_KEY "v2.16.0" "{AD6925A2-0FC8-4445-A68D-83A59772B018}"
 call :SUB_REMOVE_PRODUCTCODE_KEY "v2.17.0" "{67A138E2-30A8-451B-B900-057E0E32514F}"
 call :SUB_REMOVE_PRODUCTCODE_KEY "v2.18.0" "{95305374-6FF3-46A4-9731-B51120FC3A04}"
+call :SUB_REMOVE_PRODUCTCODE_KEY "v2.19.0" "{264FB84E-4341-4816-AE02-B17217F71AD8}"
 
 ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 set "COMPONENT_ROOT_KEY=HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Installer\UserData\S-1-5-18\Components"

@@ -1,15 +1,14 @@
 #!/bin/bash
 
 # this scripter format must be Unix/Linux LF format.
-# PKG 2.17 에서 연결된 lpu23x 가 지원하는 장비에 따라 get device list 를 제한
-# FW 업데이트 에서 업데이트 직후, 바로 IO 시도 하면 때때로 오류, 그래서 1초 지연 추가.
-# 하면서 2.18 업데이트.
+# lpu237 을 lpu238 또는 그 반대의 경우로 업데이트 후, open 에러 수정. system parameter load & save 처리시간 단축.
+# 하면서 2.19 업데이트.
 
 set -e # Exit immediately if a command exits with a non-zero status.
 
 # 패키지 정보 설정
 PACKAGE_NAME="coffee-manager-2nd"
-VERSION="2.18"
+VERSION="2.19"
 ARCH="amd64" # 또는 'arm64', 'i386' 등 실제 아키텍처에 맞게 수정
 DEB_PACKAGE_NAME="${PACKAGE_NAME}_${VERSION}_${ARCH}.deb"
 
@@ -22,12 +21,12 @@ gCA_CERT_ALIAS="ca-coffee_server"
 SRC_BASE_DIR="/home/tester/projects"
 
 # 라이브러리 버전 정보
-LIBDEV_LIB_VERSION="1.6.0"
-LIBTG_LPU237_DLL_VERSION="6.6.0"
-LIBTG_LPU237_IBUTTON_VERSION="6.6.0"
-LIBTG_LPU237_FW_VERSION="6.6.0"
+LIBDEV_LIB_VERSION="1.8.0"
+LIBTG_LPU237_DLL_VERSION="6.8.0"
+LIBTG_LPU237_IBUTTON_VERSION="6.8.0"
+LIBTG_LPU237_FW_VERSION="6.8.0"
 LIBTG_ROM_VERSION="1.6.0"
-LIBTG_LPU237_JNI_VERSION="2.0.0"
+LIBTG_LPU237_JNI_VERSION="2.2.0"
 
 # 원본 파일 전체 경로
 ORIGIN_ELPUSK_HID_D="${SRC_BASE_DIR}/LiElpuskHidDaemon/bin/x64/Release/elpusk-hid-d"
@@ -103,7 +102,7 @@ Version: ${VERSION}
 Architecture: ${ARCH}
 Pre-Depends: libnss3-tools
 Maintainer: Elpusk<elpusk@naver.com>
-Description: Coffee Manager 2nd Daemon 2.18 & Updater 2.13 & MCP Server 1.1
+Description: Coffee Manager 2nd Daemon 2.19 & Updater 2.14 & MCP Server 1.1
  Provides the necessary daemon, libraries and fw-updater, for the coffee manager 2nd system.
 EOF
 

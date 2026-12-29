@@ -54,28 +54,32 @@ int _detect_queue_arch_bit(const char* queue_name, uint64_t expected_max_num, ui
 			boost::interprocess::shared_memory_object shm(boost::interprocess::open_only, queue_name, boost::interprocess::read_only);
 
 			// mq_hdr_t 앞부분 24바이트만 매핑
-			boost::interprocess::mapped_region region(shm, boost::interprocess::read_only, 0, 24);
-			const auto* words = static_cast<const uint32_t*>(region.get_address());
+			boost::interprocess::mapped_region region(shm, boost::interprocess::read_only, 0, 32);
 
-			// words[0] = offset 0..3
-			// words[1] = offset 4..7
-			// words[2] = offset 8..11
-			// words[3] = offset 12..15
+			const char* p_c = static_cast<const char*>(region.get_address());
+			const uint32_t* p_u32 = static_cast<const uint32_t*>(region.get_address());
+			const uint32_t* p_Svr32 = static_cast<const uint32_t*>((void*)((uint64_t)(region.get_address()) + 4 * 3));
+			const uint64_t* p_Svr64 = static_cast<const uint64_t*>((void*)((uint64_t)(region.get_address()) + 4 * 4));
+
+			/* DREGON code
+			= 32 bit server memory map
+			02 00 00 00 : 00 00 00 00 : 38 00 00 00 : 00 02 00 00 - expected_max_num : 00 04 00 00 - expected_max_size
+			= 64 bit server memory map
+			02 00 00 00 : 00 00 00 00 : 58 00 00 00 : 00 00 00 00 : 00 02 00 00 " 00 00 00 00  - expected_max_num : 00 04 00 00 : 00 00 00 00 - expected_max_size
+			*/
+
 
 			// 유효한 큐라면 첫 4바이트(mp_index 오프셋)는 절대 0이 아님
-			if (words[0] == 0) {
+			if (p_u32[0] == 0) {
 				continue;
 			}
 
-			// 64비트: words[0..1]이 mp_index(64bit), words[2..3]이 m_max_num_msg(64bit)
-			// 큐 크기와 최대 메시지 수가 4GB 미만이라면 상위 32비트(words[1], words[3])는 반드시 0
-			if (words[1] == 0 && words[3] == 0 && words[2] > 0) {
+			if (p_Svr64[0] == expected_max_num && p_Svr64[1] == expected_max_size) {
 				n_os_bit = 64;
 				continue;
 			}
 
-			// 32비트: words[0]이 mp_index, words[1]이 m_max_num_msg(>0), words[2]가 m_max_msg_size(>0)
-			if (words[1] > 0 && words[2] > 0) {
+			if (p_Svr32[0] == expected_max_num && p_Svr32[1] == expected_max_size) {
 				n_os_bit = 32;
 			}
 		}
