@@ -1,6 +1,6 @@
 # Software components information
 
-package release 2.18
+package release 2.19
 
 ## LiMgmtLpu230
 

@@ -1,5 +1,6 @@
 # library.cpp.lpu230
 
+- MADE BY HUMAN
 - lpu23x device c++ libraries
 - MCP Server by Rust
 
@@ -15,29 +16,30 @@
 + deb package directory : /home/tester/build_deb/
 + FTXUI 6.1.9 lib - path : /home/tester/FTXUI/
 
-## the current version(pkg v2.18)
+## the current version(pkg v2.19)
 
-+ coffee_sevice : 2.6
++ coffee_sevice : 2.7
   + rebuilded with the changed library.
   + Windows only service program for running elpusk-hid-d.exe
 
-+ elpusk-hid-d : v2.16
-  + Limit get device list based on the virtual devices supported by the connected lpu23x.
-
-+ tg_lpu237_dll : v6.7
++ elpusk-hid-d : v2.17
   + rebuilded with the changed library.
 
-+ tg_lpu237_ibutton : v6.7
++ tg_lpu237_dll : v6.8
   + rebuilded with the changed library.
 
-+ tg_lpu237_fw : v6.7
++ tg_lpu237_ibutton : v6.8
   + rebuilded with the changed library.
 
-+ dev_lib : v1.7
++ tg_lpu237_fw : v6.8
   + rebuilded with the changed library.
 
-+ lpu230_update : v2.13
-  + • Add a 1-second delay after a firmware update, as immediate I/O attempts occasionally fail.
++ dev_lib : v1.8
+  + rebuilded with the changed library.
+
++ lpu230_update : v2.14
+  + When updating firmware from LPU237 to LPU238 (or vice versa), the device re-enumerates upon completion. The server would immediately acquire the newly connected device, preventing lpu230_update from opening it to recover parameters.
+  + Reduced the time required to load and save system parameters.
 
 + tg_rom : v1.6
   + NC.
@@ -51,19 +53,19 @@
 + lpu23x-ibutton-mcp : v1.1
   + NC.
 
-+ OposLpu230 : v1.8.32
-  + Limit get device list based on the virtual devices supported by the connected lpu23x.
++ OposLpu230 : v1.8.33
+  + rebuilded with the changed library.
   + Windows x86 only
 
-+ OposLpu230Lock : v1.14.32
-  + Limit get device list based on the virtual devices supported by the connected lpu23x.
++ OposLpu230Lock : v1.14.33
+  + rebuilded with the changed library.
   + Windows x86 only
 
-+ lpu230_opos_ : v1.1
-  + New component
++ lpu230_opos_ : v1.2
+  + rebuilded with the changed library.
   + Windows x86 only
 
-+ tg_lpu237_jni : v2.1
++ tg_lpu237_jni : v2.2
   + rebuilded with the changed library.
   + For [Javapos Service Object](https://github.com/elpusk/so.jpos.lpu237), JNI.  
 

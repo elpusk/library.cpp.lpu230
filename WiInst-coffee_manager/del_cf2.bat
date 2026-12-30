@@ -94,7 +94,7 @@ call :SUB_REMOVE_PRODUCT_FILE_FOLDER "%MENU_DIR%" "coffee_manager"
 :: remove registry keys
 
 ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
-:: v2.6 ~ 2.18
+:: v2.6 ~ 2.19
 call :SUB_REMOVE_PRODUCTCODE_KEY "v2.6.0" "{44A389AD-8364-4147-BF79-C209221CB66C}"
 call :SUB_REMOVE_PRODUCTCODE_KEY "v2.7.0" "{7EEE6616-C8A2-4946-8799-AB48DE22361D}"
 call :SUB_REMOVE_PRODUCTCODE_KEY "v2.8.0" "{37B99C8A-FEE0-4F63-BE7E-E0453C413AEF}"
